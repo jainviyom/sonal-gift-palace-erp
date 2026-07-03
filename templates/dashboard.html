@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="px-8 py-6">
+  <h1 class="text-xl font-bold mb-6">Dashboard</h1>
+
+  <div class="grid grid-cols-4 gap-4 mb-8">
+    <div class="bg-white border border-slate-200 rounded-xl p-5">
+      <div class="text-xs font-semibold tracking-wide text-slate-400">ACTIVE PRODUCTS</div>
+      <div class="text-2xl font-bold mt-1">{{ total_products }}</div>
+    </div>
+    <div class="bg-white border border-slate-200 rounded-xl p-5">
+      <div class="text-xs font-semibold tracking-wide text-slate-400">STOCK VALUE (COST)</div>
+      <div class="text-2xl font-bold mt-1">₹{{ '{:,.0f}'.format(stock_value) }}</div>
+    </div>
+    <div class="bg-white border border-slate-200 rounded-xl p-5">
+      <div class="text-xs font-semibold tracking-wide text-slate-400">TODAY'S ORDERS</div>
+      <div class="text-2xl font-bold mt-1">{{ today_orders['n'] }} <span class="text-sm font-medium text-slate-400">· ₹{{ '{:,.0f}'.format(today_orders['revenue']) }}</span></div>
+    </div>
+    <div class="bg-white border border-slate-200 rounded-xl p-5">
+      <div class="text-xs font-semibold tracking-wide text-slate-400">THIS MONTH REVENUE</div>
+      <div class="text-2xl font-bold mt-1">₹{{ '{:,.0f}'.format(month_revenue) }}</div>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-3 gap-6">
+    <div class="col-span-2 bg-white border border-slate-200 rounded-xl">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h2 class="font-semibold text-sm">Recent Orders</h2>
+        <a href="{{ url_for('orders') }}" class="text-xs font-medium text-amber-700 hover:underline">View all</a>
+      </div>
+      <table class="w-full text-sm">
+        <tbody>
+          {% for o in recent_orders %}
+          <tr class="border-b border-slate-50 last:border-0">
+            <td class="px-5 py-3"><a href="{{ url_for('view_order', id=o['id']) }}" class="font-medium hover:underline">{{ o['order_number'] }}</a></td>
+            <td class="px-5 py-3 text-slate-500">{{ o['customer_name'] }}</td>
+            <td class="px-5 py-3 text-slate-400">{{ o['order_date'] }}</td>
+            <td class="px-5 py-3">
+              <span class="rounded-full px-2 py-0.5 text-xs font-medium {{ 'bg-emerald-50 text-emerald-700' if o['status'] == 'Completed' else 'bg-red-50 text-red-700' }}">{{ o['status'] }}</span>
+            </td>
+            <td class="px-5 py-3 text-right font-medium">₹{{ '{:,.0f}'.format(o['total_amount'] or 0) }}</td>
+          </tr>
+          {% else %}
+          <tr><td class="px-5 py-6 text-slate-400 text-center" colspan="5">No orders yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="bg-white border border-slate-200 rounded-xl">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h2 class="font-semibold text-sm">Low Stock Alerts</h2>
+        <a href="{{ url_for('products', low=1) }}" class="text-xs font-medium text-amber-700 hover:underline">View all</a>
+      </div>
+      <div class="divide-y divide-slate-50">
+        {% for p in low_stock[:8] %}
+        <div class="px-5 py-3 flex items-center justify-between text-sm">
+          <div>
+            <div class="font-medium">{{ p['name'] }}</div>
+            <div class="text-xs text-slate-400">{{ p['sku'] }}</div>
+          </div>
+          <div class="text-right">
+            <div class="font-semibold text-red-600">{{ p['stock_qty'] }}</div>
+            <div class="text-xs text-slate-400">reorder @ {{ p['reorder_level'] }}</div>
+          </div>
+        </div>
+        {% else %}
+        <div class="px-5 py-6 text-slate-400 text-center text-sm">All stocked up.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="bg-white border border-slate-200 rounded-xl mt-6">
+    <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+      <h2 class="font-semibold text-sm">Recent Stock Movements</h2>
+      <a href="{{ url_for('stock_movements') }}" class="text-xs font-medium text-amber-700 hover:underline">View all</a>
+      {% if pending_pos %}
+      <span class="text-xs text-slate-400">{{ pending_pos }} purchase order(s) awaiting receipt</span>
+      {% endif %}
+    </div>
+    <table class="w-full text-sm">
+      <tbody>
+        {% for m in recent_movements %}
+        <tr class="border-b border-slate-50 last:border-0">
+          <td class="px-5 py-3 font-medium">{{ m['product_name'] }}</td>
+          <td class="px-5 py-3 text-slate-400">{{ m['sku'] }}</td>
+          <td class="px-5 py-3">
+            <span class="rounded-full px-2 py-0.5 text-xs font-medium {{ 'bg-emerald-50 text-emerald-700' if m['movement_type'] == 'in' else 'bg-red-50 text-red-700' }}">{{ m['movement_type'] }}</span>
+          </td>
+          <td class="px-5 py-3">{{ m['quantity'] }}</td>
+          <td class="px-5 py-3 text-slate-400">{{ m['notes'] }}</td>
+          <td class="px-5 py-3 text-right text-slate-400">{{ m['created_at'] }}</td>
+        </tr>
+        {% else %}
+        <tr><td class="px-5 py-6 text-slate-400 text-center" colspan="6">No stock movements yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

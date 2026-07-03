@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="px-8 py-6">
+  <div class="flex items-center justify-between mb-6">
+    <h1 class="text-xl font-bold">Purchase Orders</h1>
+    <a href="{{ url_for('new_purchase_order') }}" class="rounded-lg bg-slate-900 text-white text-sm font-medium px-4 py-2 hover:bg-slate-700">+ New Purchase Order</a>
+  </div>
+
+  <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+    <table class="w-full text-sm">
+      <thead class="bg-slate-50 text-xs font-semibold tracking-wide text-slate-400">
+        <tr>
+          <th class="px-5 py-3 text-left">PO Number</th>
+          <th class="px-5 py-3 text-left">Supplier</th>
+          <th class="px-5 py-3 text-left">Order Date</th>
+          <th class="px-5 py-3 text-left">Status</th>
+          <th class="px-5 py-3 text-right">Total (Cost)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for po in purchase_orders %}
+        <tr class="border-t border-slate-50 hover:bg-slate-50 cursor-pointer" onclick="window.location='{{ url_for('view_purchase_order', id=po['id']) }}'">
+          <td class="px-5 py-3 font-medium">{{ po['po_number'] }}</td>
+          <td class="px-5 py-3">{{ po['supplier_name'] }}</td>
+          <td class="px-5 py-3 text-slate-400">{{ po['order_date'] }}</td>
+          <td class="px-5 py-3">
+            <span class="rounded-full px-2 py-0.5 text-xs font-medium
+              {{ 'bg-emerald-50 text-emerald-700' if po['status'] == 'Received' else ('bg-red-50 text-red-700' if po['status'] == 'Cancelled' else 'bg-amber-50 text-amber-700') }}">{{ po['status'] }}</span>
+          </td>
+          <td class="px-5 py-3 text-right font-medium">₹{{ '{:,.0f}'.format(po['total']) }}</td>
+        </tr>
+        {% else %}
+        <tr><td class="px-5 py-10 text-center text-slate-400" colspan="5">No purchase orders yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

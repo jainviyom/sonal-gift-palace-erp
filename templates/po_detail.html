@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="px-8 py-6 max-w-3xl">
+  <div class="flex items-center justify-between mb-6">
+    <div>
+      <h1 class="text-xl font-bold">{{ po['po_number'] }}</h1>
+      <p class="text-sm text-slate-400">{{ po['supplier_name'] }} · {{ po['order_date'] }}</p>
+    </div>
+    <div class="flex items-center gap-2 no-print">
+      <span class="rounded-full px-3 py-1 text-xs font-medium
+        {{ 'bg-emerald-50 text-emerald-700' if po['status'] == 'Received' else ('bg-red-50 text-red-700' if po['status'] == 'Cancelled' else 'bg-amber-50 text-amber-700') }}">{{ po['status'] }}</span>
+      {% if po['status'] == 'Draft' %}
+      <form method="post" action="{{ url_for('receive_purchase_order', id=po['id']) }}" onsubmit="return confirm('Mark as received? This will add stock for all line items.');">
+        <button class="rounded-lg bg-emerald-600 text-white text-sm font-medium px-4 py-2 hover:bg-emerald-700">Mark Received</button>
+      </form>
+      <form method="post" action="{{ url_for('cancel_purchase_order', id=po['id']) }}" onsubmit="return confirm('Cancel this purchase order?');">
+        <button class="rounded-lg border border-slate-200 text-sm font-medium px-4 py-2 hover:bg-slate-50">Cancel</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+    <table class="w-full text-sm">
+      <thead class="bg-slate-50 text-xs font-semibold tracking-wide text-slate-400">
+        <tr>
+          <th class="px-5 py-3 text-left">Product</th>
+          <th class="px-5 py-3 text-left">SKU</th>
+          <th class="px-5 py-3 text-right">Quantity</th>
+          <th class="px-5 py-3 text-right">Unit Cost</th>
+          <th class="px-5 py-3 text-right">Line Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for i in items %}
+        <tr class="border-t border-slate-50">
+          <td class="px-5 py-3 font-medium">{{ i['product_name'] }}</td>
+          <td class="px-5 py-3 text-slate-400">{{ i['sku'] }}</td>
+          <td class="px-5 py-3 text-right">{{ i['quantity'] }}</td>
+          <td class="px-5 py-3 text-right">₹{{ '{:,.2f}'.format(i['unit_cost']) }}</td>
+          <td class="px-5 py-3 text-right font-medium">₹{{ '{:,.2f}'.format(i['quantity'] * i['unit_cost']) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr class="border-t border-slate-200">
+          <td class="px-5 py-3 font-bold text-right" colspan="4">Total</td>
+          <td class="px-5 py-3 font-bold text-right">₹{{ '{:,.2f}'.format(total) }}</td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+  {% if po['notes'] %}
+  <p class="text-sm text-slate-500 mt-4">Notes: {{ po['notes'] }}</p>
+  {% endif %}
+</div>
+{% endblock %}

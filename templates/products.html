@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="px-8 py-6">
+  <div class="flex items-center justify-between mb-6">
+    <h1 class="text-xl font-bold">Products</h1>
+    <button data-open-modal="modal-product" class="rounded-lg bg-slate-900 text-white text-sm font-medium px-4 py-2 hover:bg-slate-700">+ New Product</button>
+  </div>
+
+  <form method="get" class="flex items-center gap-3 mb-4">
+    <input type="text" name="q" value="{{ q }}" placeholder="Search name, SKU, brand..."
+           class="w-64 rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-200">
+    <select name="category" class="rounded-lg border border-slate-200 px-3 py-2 text-sm">
+      <option value="">All categories</option>
+      {% for c in categories %}<option value="{{ c }}" {{ 'selected' if c == category }}>{{ c }}</option>{% endfor %}
+    </select>
+    <label class="flex items-center gap-2 text-sm text-slate-600">
+      <input type="checkbox" name="low" value="1" {{ 'checked' if low_only }} onchange="this.form.submit()"> Low stock only
+    </label>
+    <button class="rounded-lg border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50">Filter</button>
+  </form>
+
+  <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+    <table class="w-full text-sm">
+      <thead class="bg-slate-50 text-xs font-semibold tracking-wide text-slate-400">
+        <tr>
+          <th class="px-5 py-3 text-left">SKU</th>
+          <th class="px-5 py-3 text-left">Name</th>
+          <th class="px-5 py-3 text-left">Category</th>
+          <th class="px-5 py-3 text-left">Brand / Variant</th>
+          <th class="px-5 py-3 text-right">Cost</th>
+          <th class="px-5 py-3 text-right">Sale Price</th>
+          <th class="px-5 py-3 text-right">GST%</th>
+          <th class="px-5 py-3 text-right">Stock</th>
+          <th class="px-5 py-3"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in products %}
+        <tr class="border-t border-slate-50">
+          <td class="px-5 py-3 text-slate-400">{{ p['sku'] }}</td>
+          <td class="px-5 py-3 font-medium">{{ p['name'] }}</td>
+          <td class="px-5 py-3">{{ p['category'] }}</td>
+          <td class="px-5 py-3 text-slate-500">{{ p['brand'] }}{% if p['size'] %} · {{ p['size'] }}{% endif %}{% if p['color'] %} · {{ p['color'] }}{% endif %}</td>
+          <td class="px-5 py-3 text-right">₹{{ '{:,.0f}'.format(p['cost_price']) }}</td>
+          <td class="px-5 py-3 text-right">₹{{ '{:,.0f}'.format(p['sale_price']) }}</td>
+          <td class="px-5 py-3 text-right">{{ p['gst_rate']|int }}%</td>
+          <td class="px-5 py-3 text-right">
+            <span class="font-semibold {{ 'text-red-600' if p['stock_qty'] <= p['reorder_level'] else '' }}">{{ p['stock_qty'] }}</span>
+          </td>
+          <td class="px-5 py-3 text-right space-x-2 whitespace-nowrap">
+            <button class="text-xs font-medium text-amber-700 hover:underline"
+              data-open-modal="modal-stock" data-stock-product-id="{{ p['id'] }}" data-stock-product-name="{{ p['name'] }}">Adjust</button>
+            <button class="text-xs font-medium text-slate-500 hover:underline"
+              data-open-modal="modal-edit-product"
+              data-edit-id="{{ p['id'] }}" data-edit-name="{{ p['name'] }}" data-edit-category="{{ p['category'] }}"
+              data-edit-brand="{{ p['brand'] }}" data-edit-size="{{ p['size'] }}" data-edit-color="{{ p['color'] }}"
+              data-edit-hsn="{{ p['hsn_code'] }}" data-edit-gst="{{ p['gst_rate'] }}" data-edit-cost="{{ p['cost_price'] }}"
+              data-edit-price="{{ p['sale_price'] }}" data-edit-reorder="{{ p['reorder_level'] }}">Edit</button>
+            <form method="post" action="{{ url_for('delete_product', id=p['id']) }}" class="inline" onsubmit="return confirm('Deactivate this product?');">
+              <button class="text-xs font-medium text-red-500 hover:underline">Deactivate</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td class="px-5 py-10 text-center text-slate-400" colspan="9">No products found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block modals %}
+<div id="modal-overlay" class="hidden fixed inset-0 bg-black/40 z-30 flex items-center justify-center p-4">
+
+  <div id="modal-product" class="modal-panel hidden bg-white rounded-xl shadow-xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-lg font-bold">New Product</h2>
+      <button class="modal-close text-slate-400 hover:text-slate-600">&times;</button>
+    </div>
+    <form method="post" action="{{ url_for('new_product') }}" class="space-y-3">
+      {% include 'partials/product_fields.html' %}
+      <button class="w-full rounded-lg bg-slate-900 text-white text-sm font-medium px-4 py-2 hover:bg-slate-700 mt-2">Create Product</button>
+    </form>
+  </div>
+
+  <div id="modal-edit-product" class="modal-panel hidden bg-white rounded-xl shadow-xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-lg font-bold">Edit Product</h2>
+      <button class="modal-close text-slate-400 hover:text-slate-600">&times;</button>
+    </div>
+    <form id="form-edit-product" method="post" class="space-y-3">
+      {% include 'partials/product_fields.html' %}
+      <button class="w-full rounded-lg bg-slate-900 text-white text-sm font-medium px-4 py-2 hover:bg-slate-700 mt-2">Save Changes</button>
+    </form>
+  </div>
+
+  <div id="modal-stock" class="modal-panel hidden bg-white rounded-xl shadow-xl w-full max-w-sm p-6">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-lg font-bold">Adjust Stock</h2>
+      <button class="modal-close text-slate-400 hover:text-slate-600">&times;</button>
+    </div>
+    <p id="stock-product-name" class="text-sm text-slate-500 mb-3"></p>
+    <form id="form-stock" method="post" class="space-y-3">
+      <div>
+        <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">Direction</label>
+        <select name="direction" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+          <option value="in">Stock In (+)</option>
+          <option value="out">Stock Out (-)</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">Quantity</label>
+        <input required type="number" min="1" name="quantity" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+      </div>
+      <div>
+        <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">Reason / note</label>
+        <input name="notes" placeholder="e.g. damaged stock write-off" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+      </div>
+      <button class="w-full rounded-lg bg-slate-900 text-white text-sm font-medium px-4 py-2 hover:bg-slate-700 mt-2">Save Adjustment</button>
+    </form>
+  </div>
+
+</div>
+{% endblock %}

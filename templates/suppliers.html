@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="px-8 py-6">
+  <div class="flex items-center justify-between mb-6">
+    <h1 class="text-xl font-bold">Suppliers</h1>
+    <button data-open-modal="modal-supplier" class="rounded-lg bg-slate-900 text-white text-sm font-medium px-4 py-2 hover:bg-slate-700">+ New Supplier</button>
+  </div>
+
+  <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+    <table class="w-full text-sm">
+      <thead class="bg-slate-50 text-xs font-semibold tracking-wide text-slate-400">
+        <tr>
+          <th class="px-5 py-3 text-left">Name</th>
+          <th class="px-5 py-3 text-left">Contact Person</th>
+          <th class="px-5 py-3 text-left">Phone</th>
+          <th class="px-5 py-3 text-left">Email</th>
+          <th class="px-5 py-3 text-left">GSTIN</th>
+          <th class="px-5 py-3"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in suppliers %}
+        <tr class="border-t border-slate-50">
+          <td class="px-5 py-3 font-medium">{{ s['name'] }}</td>
+          <td class="px-5 py-3">{{ s['contact_person'] }}</td>
+          <td class="px-5 py-3">{{ s['phone'] }}</td>
+          <td class="px-5 py-3 text-slate-500">{{ s['email'] }}</td>
+          <td class="px-5 py-3 text-slate-500">{{ s['gstin'] }}</td>
+          <td class="px-5 py-3 text-right space-x-2 whitespace-nowrap">
+            <button class="text-xs font-medium text-slate-500 hover:underline"
+              data-open-modal="modal-edit-supplier"
+              data-edit-id="{{ s['id'] }}" data-edit-name="{{ s['name'] }}" data-edit-contact_person="{{ s['contact_person'] }}"
+              data-edit-phone="{{ s['phone'] }}" data-edit-email="{{ s['email'] }}" data-edit-address="{{ s['address'] }}"
+              data-edit-gstin="{{ s['gstin'] }}">Edit</button>
+            <form method="post" action="{{ url_for('delete_supplier', id=s['id']) }}" class="inline" onsubmit="return confirm('Delete this supplier?');">
+              <button class="text-xs font-medium text-red-500 hover:underline">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td class="px-5 py-10 text-center text-slate-400" colspan="6">No suppliers yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block modals %}
+<div id="modal-overlay" class="hidden fixed inset-0 bg-black/40 z-30 flex items-center justify-center p-4">
+
+  <div id="modal-supplier" class="modal-panel hidden bg-white rounded-xl shadow-xl w-full max-w-md p-6">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-lg font-bold">New Supplier</h2>
+      <button class="modal-close text-slate-400 hover:text-slate-600">&times;</button>
+    </div>
+    <form method="post" action="{{ url_for('new_supplier') }}" class="space-y-3">
+      {% include 'partials/supplier_fields.html' %}
+      <button class="w-full rounded-lg bg-slate-900 text-white text-sm font-medium px-4 py-2 hover:bg-slate-700 mt-2">Create Supplier</button>
+    </form>
+  </div>
+
+  <div id="modal-edit-supplier" class="modal-panel hidden bg-white rounded-xl shadow-xl w-full max-w-md p-6">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-lg font-bold">Edit Supplier</h2>
+      <button class="modal-close text-slate-400 hover:text-slate-600">&times;</button>
+    </div>
+    <form id="form-edit-supplier" method="post" class="space-y-3">
+      {% include 'partials/supplier_fields.html' %}
+      <button class="w-full rounded-lg bg-slate-900 text-white text-sm font-medium px-4 py-2 hover:bg-slate-700 mt-2">Save Changes</button>
+    </form>
+  </div>
+
+</div>
+{% endblock %}

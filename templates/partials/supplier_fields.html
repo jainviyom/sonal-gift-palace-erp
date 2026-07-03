@@ -1,0 +1,27 @@
+{% set input_cls = "w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-200" %}
+<div>
+  <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">Name</label>
+  <input required name="name" class="{{ input_cls }}">
+</div>
+<div class="grid grid-cols-2 gap-3">
+  <div>
+    <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">Contact Person</label>
+    <input name="contact_person" class="{{ input_cls }}">
+  </div>
+  <div>
+    <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">Phone</label>
+    <input name="phone" class="{{ input_cls }}">
+  </div>
+</div>
+<div>
+  <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">Email</label>
+  <input type="email" name="email" class="{{ input_cls }}">
+</div>
+<div>
+  <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">Address</label>
+  <input name="address" class="{{ input_cls }}">
+</div>
+<div>
+  <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">GSTIN</label>
+  <input name="gstin" class="{{ input_cls }}">
+</div>

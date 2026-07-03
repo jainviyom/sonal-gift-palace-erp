@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="px-8 py-6 max-w-2xl">
+  <h1 class="text-xl font-bold mb-6">Business Profile Settings</h1>
+  <p class="text-sm text-slate-500 mb-4">This information appears on invoices and is used to decide CGST/SGST vs IGST (based on whether the customer's state matches yours).</p>
+
+  <form method="post" class="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+    <div>
+      <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">Business Name</label>
+      <input required name="name" value="{{ business['name'] }}" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+    </div>
+    <div>
+      <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">Address</label>
+      <input required name="address" value="{{ business['address'] }}" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+    </div>
+    <div class="grid grid-cols-3 gap-3">
+      <div>
+        <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">City</label>
+        <input required name="city" value="{{ business['city'] }}" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+      </div>
+      <div>
+        <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">State</label>
+        <input required name="state" value="{{ business['state'] }}" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+      </div>
+      <div>
+        <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">Pincode</label>
+        <input required name="pincode" value="{{ business['pincode'] }}" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+      </div>
+    </div>
+    <div class="grid grid-cols-2 gap-3">
+      <div>
+        <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">GSTIN</label>
+        <input required name="gstin" value="{{ business['gstin'] }}" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+      </div>
+      <div>
+        <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">Phone</label>
+        <input required name="phone" value="{{ business['phone'] }}" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+      </div>
+    </div>
+    <div>
+      <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">Email</label>
+      <input required type="email" name="email" value="{{ business['email'] }}" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+    </div>
+    <button class="w-full rounded-lg bg-slate-900 text-white text-sm font-medium px-4 py-2 hover:bg-slate-700 mt-2">Save Changes</button>
+  </form>
+</div>
+{% endblock %}

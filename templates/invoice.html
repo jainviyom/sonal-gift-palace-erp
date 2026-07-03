@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="px-8 py-6 max-w-3xl">
+  <div class="flex items-center justify-between mb-6 no-print">
+    <div>
+      <h1 class="text-xl font-bold">{{ order['order_number'] }}</h1>
+      <p class="text-sm text-slate-400">{{ invoice['invoice_number'] if invoice else 'No invoice' }}</p>
+    </div>
+    <div class="flex items-center gap-2">
+      <span class="rounded-full px-3 py-1 text-xs font-medium {{ 'bg-emerald-50 text-emerald-700' if order['status'] == 'Completed' else 'bg-red-50 text-red-700' }}">{{ order['status'] }}</span>
+      <button onclick="window.print()" class="rounded-lg border border-slate-200 text-sm font-medium px-4 py-2 hover:bg-slate-50">Print</button>
+      {% if order['status'] == 'Completed' %}
+      <form method="post" action="{{ url_for('cancel_order', id=order['id']) }}" onsubmit="return confirm('Cancel this order? Stock will be restored.');">
+        <button class="rounded-lg border border-slate-200 text-sm font-medium px-4 py-2 hover:bg-slate-50">Cancel Order</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="bg-white border border-slate-200 rounded-xl p-8" id="invoice-paper">
+    <div class="flex items-start justify-between mb-6">
+      <div>
+        <h2 class="text-lg font-bold">{{ business['name'] }}</h2>
+        <p class="text-sm text-slate-500">{{ business['address'] }}, {{ business['city'] }}, {{ business['state'] }} {{ business['pincode'] }}</p>
+        <p class="text-sm text-slate-500">GSTIN: {{ business['gstin'] }} · {{ business['phone'] }}</p>
+      </div>
+      <div class="text-right">
+        <h3 class="font-bold text-base">TAX INVOICE</h3>
+        <p class="text-sm text-slate-500">{{ invoice['invoice_number'] if invoice else '' }}</p>
+        <p class="text-sm text-slate-500">Date: {{ invoice['invoice_date'] if invoice else order['order_date'] }}</p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 gap-4 mb-6 text-sm">
+      <div class="border border-slate-100 rounded-lg p-3">
+        <div class="text-xs font-semibold tracking-wide text-slate-400 mb-1">BILL TO</div>
+        <div class="font-medium">{{ order['customer_name'] }}</div>
+        <div class="text-slate-500">{{ order['customer_address'] }}</div>
+        <div class="text-slate-500">{{ order['customer_state'] }}{% if order['customer_gstin'] %} · GSTIN: {{ order['customer_gstin'] }}{% endif %}</div>
+        <div class="text-slate-500">{{ order['customer_phone'] }}</div>
+      </div>
+      <div class="border border-slate-100 rounded-lg p-3">
+        <div class="text-xs font-semibold tracking-wide text-slate-400 mb-1">PLACE OF SUPPLY</div>
+        <div class="font-medium">{{ invoice['place_of_supply'] if invoice else '—' }}</div>
+        <div class="text-slate-500">{{ 'Inter-state (IGST)' if invoice and invoice['is_interstate'] else 'Intra-state (CGST + SGST)' }}</div>
+      </div>
+    </div>
+
+    <table class="w-full text-sm mb-6">
+      <thead class="border-b border-slate-200 text-xs font-semibold tracking-wide text-slate-400">
+        <tr>
+          <th class="text-left py-2">Product</th>
+          <th class="text-left py-2">HSN</th>
+          <th class="text-right py-2">Qty</th>
+          <th class="text-right py-2">Rate</th>
+          <th class="text-right py-2">Disc %</th>
+          <th class="text-right py-2">GST %</th>
+          <th class="text-right py-2">Amount</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for i in items %}
+        {% set line_gross = i['quantity'] * i['unit_price'] %}
+        {% set line_taxable = line_gross * (1 - i['discount_pct'] / 100) %}
+        <tr class="border-b border-slate-50">
+          <td class="py-2">{{ i['product_name'] }}</td>
+          <td class="py-2 text-slate-400">{{ i['hsn_code'] }}</td>
+          <td class="py-2 text-right">{{ i['quantity'] }}</td>
+          <td class="py-2 text-right">₹{{ '{:,.2f}'.format(i['unit_price']) }}</td>
+          <td class="py-2 text-right">{{ i['discount_pct']|int }}%</td>
+          <td class="py-2 text-right">{{ i['gst_rate']|int }}%</td>
+          <td class="py-2 text-right">₹{{ '{:,.2f}'.format(line_taxable) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    {% if invoice %}
+    <div class="flex justify-end">
+      <div class="w-72 text-sm space-y-1">
+        <div class="flex justify-between text-slate-500"><span>Subtotal</span><span>₹{{ '{:,.2f}'.format(invoice['subtotal']) }}</span></div>
+        <div class="flex justify-between text-slate-500"><span>Discount</span><span>-₹{{ '{:,.2f}'.format(invoice['discount_total']) }}</span></div>
+        <div class="flex justify-between text-slate-500"><span>Taxable Amount</span><span>₹{{ '{:,.2f}'.format(invoice['taxable_amount']) }}</span></div>
+        {% if invoice['is_interstate'] %}
+        <div class="flex justify-between text-slate-500"><span>IGST</span><span>₹{{ '{:,.2f}'.format(invoice['igst_amount']) }}</span></div>
+        {% else %}
+        <div class="flex justify-between text-slate-500"><span>CGST</span><span>₹{{ '{:,.2f}'.format(invoice['cgst_amount']) }}</span></div>
+        <div class="flex justify-between text-slate-500"><span>SGST</span><span>₹{{ '{:,.2f}'.format(invoice['sgst_amount']) }}</span></div>
+        {% endif %}
+        <div class="flex justify-between font-bold text-base border-t border-slate-200 pt-1 mt-1"><span>Total</span><span>₹{{ '{:,.2f}'.format(invoice['total_amount']) }}</span></div>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if order['notes'] %}
+    <p class="text-sm text-slate-500 mt-6">Notes: {{ order['notes'] }}</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

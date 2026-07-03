@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="px-8 py-6">
+  <div class="flex items-center justify-between mb-6">
+    <h1 class="text-xl font-bold">Orders</h1>
+    <a href="{{ url_for('new_order') }}" class="rounded-lg bg-slate-900 text-white text-sm font-medium px-4 py-2 hover:bg-slate-700">+ New Order</a>
+  </div>
+
+  <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+    <table class="w-full text-sm">
+      <thead class="bg-slate-50 text-xs font-semibold tracking-wide text-slate-400">
+        <tr>
+          <th class="px-5 py-3 text-left">Order Number</th>
+          <th class="px-5 py-3 text-left">Invoice</th>
+          <th class="px-5 py-3 text-left">Customer</th>
+          <th class="px-5 py-3 text-left">Date</th>
+          <th class="px-5 py-3 text-left">Status</th>
+          <th class="px-5 py-3 text-right">Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for o in orders %}
+        <tr class="border-t border-slate-50 hover:bg-slate-50 cursor-pointer" onclick="window.location='{{ url_for('view_order', id=o['id']) }}'">
+          <td class="px-5 py-3 font-medium">{{ o['order_number'] }}</td>
+          <td class="px-5 py-3 text-slate-400">{{ o['invoice_number'] or '—' }}</td>
+          <td class="px-5 py-3">{{ o['customer_name'] }}</td>
+          <td class="px-5 py-3 text-slate-400">{{ o['order_date'] }}</td>
+          <td class="px-5 py-3">
+            <span class="rounded-full px-2 py-0.5 text-xs font-medium {{ 'bg-emerald-50 text-emerald-700' if o['status'] == 'Completed' else 'bg-red-50 text-red-700' }}">{{ o['status'] }}</span>
+          </td>
+          <td class="px-5 py-3 text-right font-medium">₹{{ '{:,.0f}'.format(o['total_amount'] or 0) }}</td>
+        </tr>
+        {% else %}
+        <tr><td class="px-5 py-10 text-center text-slate-400" colspan="6">No orders yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
