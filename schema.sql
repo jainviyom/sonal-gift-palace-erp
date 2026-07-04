@@ -1,3 +1,11 @@
+DROP TABLE IF EXISTS expenses;
+DROP TABLE IF EXISTS payments_received;
+DROP TABLE IF EXISTS payments_made;
+DROP TABLE IF EXISTS vendor_bills;
+DROP TABLE IF EXISTS bank_accounts;
+DROP TABLE IF EXISTS journal_entry_lines;
+DROP TABLE IF EXISTS journal_entries;
+DROP TABLE IF EXISTS gl_accounts;
 DROP TABLE IF EXISTS invoices;
 DROP TABLE IF EXISTS sales_order_items;
 DROP TABLE IF EXISTS sales_orders;
@@ -37,6 +45,7 @@ CREATE TABLE suppliers (
     phone TEXT NOT NULL DEFAULT '',
     email TEXT NOT NULL DEFAULT '',
     address TEXT NOT NULL DEFAULT '',
+    state TEXT NOT NULL DEFAULT '',
     gstin TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -97,7 +106,8 @@ CREATE TABLE purchase_order_items (
     po_id INTEGER NOT NULL REFERENCES purchase_orders(id),
     product_id INTEGER NOT NULL REFERENCES products(id),
     quantity INTEGER NOT NULL,
-    unit_cost REAL NOT NULL
+    unit_cost REAL NOT NULL,
+    gst_rate REAL NOT NULL DEFAULT 18
 );
 
 CREATE TABLE sales_orders (
@@ -134,4 +144,106 @@ CREATE TABLE invoices (
     sgst_amount REAL NOT NULL DEFAULT 0,
     igst_amount REAL NOT NULL DEFAULT 0,
     total_amount REAL NOT NULL
+);
+
+-- ==========================================================================
+-- Finance & Control (FICO): Chart of Accounts, General Ledger, AP/AR,
+-- Expenses, Bank & Cash. Every money-moving action posts a balanced journal
+-- entry (see ledger.py) so Trial Balance / P&L / Balance Sheet are always
+-- derivable, never hand-maintained.
+-- ==========================================================================
+
+CREATE TABLE gl_accounts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    account_type TEXT NOT NULL CHECK (account_type IN ('Asset', 'Liability', 'Equity', 'Income', 'Expense')),
+    is_system INTEGER NOT NULL DEFAULT 0,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE journal_entries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    entry_number TEXT UNIQUE NOT NULL,
+    entry_date TEXT NOT NULL,
+    memo TEXT NOT NULL DEFAULT '',
+    reference_type TEXT NOT NULL CHECK (reference_type IN ('purchase_order', 'sales_order', 'payment_made', 'payment_received', 'expense', 'opening_balance', 'manual')),
+    reference_id INTEGER,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE journal_entry_lines (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    entry_id INTEGER NOT NULL REFERENCES journal_entries(id),
+    account_id INTEGER NOT NULL REFERENCES gl_accounts(id),
+    debit REAL NOT NULL DEFAULT 0,
+    credit REAL NOT NULL DEFAULT 0,
+    description TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE bank_accounts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    account_type TEXT NOT NULL CHECK (account_type IN ('Bank', 'Cash')),
+    bank_name TEXT NOT NULL DEFAULT '',
+    account_number TEXT NOT NULL DEFAULT '',
+    ifsc TEXT NOT NULL DEFAULT '',
+    gl_account_id INTEGER UNIQUE NOT NULL REFERENCES gl_accounts(id),
+    opening_balance REAL NOT NULL DEFAULT 0,
+    opening_date TEXT NOT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE vendor_bills (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    bill_number TEXT UNIQUE NOT NULL,
+    supplier_id INTEGER NOT NULL REFERENCES suppliers(id),
+    po_id INTEGER REFERENCES purchase_orders(id),
+    bill_date TEXT NOT NULL,
+    due_date TEXT,
+    amount REAL NOT NULL,
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE payments_made (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    payment_number TEXT UNIQUE NOT NULL,
+    supplier_id INTEGER NOT NULL REFERENCES suppliers(id),
+    bill_id INTEGER REFERENCES vendor_bills(id),
+    bank_account_id INTEGER NOT NULL REFERENCES bank_accounts(id),
+    amount REAL NOT NULL,
+    payment_date TEXT NOT NULL,
+    payment_mode TEXT NOT NULL CHECK (payment_mode IN ('Cash', 'Bank Transfer', 'Cheque', 'UPI', 'Card')),
+    reference_no TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE payments_received (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    payment_number TEXT UNIQUE NOT NULL,
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    invoice_id INTEGER REFERENCES invoices(id),
+    bank_account_id INTEGER NOT NULL REFERENCES bank_accounts(id),
+    amount REAL NOT NULL,
+    payment_date TEXT NOT NULL,
+    payment_mode TEXT NOT NULL CHECK (payment_mode IN ('Cash', 'Bank Transfer', 'Cheque', 'UPI', 'Card')),
+    reference_no TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE expenses (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    expense_number TEXT UNIQUE NOT NULL,
+    category TEXT NOT NULL CHECK (category IN ('Rent', 'Salaries & Wages', 'Utilities', 'Transport & Logistics', 'Office Supplies', 'Marketing', 'Professional Fees', 'Other')),
+    payee TEXT NOT NULL DEFAULT '',
+    expense_date TEXT NOT NULL,
+    amount REAL NOT NULL,
+    bank_account_id INTEGER NOT NULL REFERENCES bank_accounts(id),
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );

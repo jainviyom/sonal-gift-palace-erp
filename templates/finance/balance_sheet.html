@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="px-8 py-6 max-w-2xl">
+  <h1 class="text-xl font-bold mb-4">Balance Sheet</h1>
+  <form method="get" class="flex items-center gap-3 mb-6">
+    <label class="text-sm text-slate-500">As of</label>
+    <input type="date" name="as_of" value="{{ as_of }}" onchange="this.form.submit()" class="rounded-lg border border-slate-200 px-3 py-2 text-sm">
+  </form>
+
+  <div class="bg-white border border-slate-200 rounded-xl overflow-hidden mb-4">
+    <div class="px-5 py-3 bg-slate-50 text-xs font-semibold tracking-wide text-slate-400">ASSETS</div>
+    <table class="w-full text-sm">
+      <tbody>
+        {% for row in asset_rows %}
+        <tr class="border-t border-slate-50">
+          <td class="px-5 py-3">{{ row.account['name'] }}</td>
+          <td class="px-5 py-3 text-right">₹{{ '{:,.2f}'.format(row.amount) }}</td>
+        </tr>
+        {% endfor %}
+        <tr class="border-t border-slate-200 font-bold">
+          <td class="px-5 py-3">Total Assets</td>
+          <td class="px-5 py-3 text-right">₹{{ '{:,.2f}'.format(total_assets) }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="bg-white border border-slate-200 rounded-xl overflow-hidden mb-4">
+    <div class="px-5 py-3 bg-slate-50 text-xs font-semibold tracking-wide text-slate-400">LIABILITIES</div>
+    <table class="w-full text-sm">
+      <tbody>
+        {% for row in liability_rows %}
+        <tr class="border-t border-slate-50">
+          <td class="px-5 py-3">{{ row.account['name'] }}</td>
+          <td class="px-5 py-3 text-right">₹{{ '{:,.2f}'.format(row.amount) }}</td>
+        </tr>
+        {% endfor %}
+        <tr class="border-t border-slate-200 font-bold">
+          <td class="px-5 py-3">Total Liabilities</td>
+          <td class="px-5 py-3 text-right">₹{{ '{:,.2f}'.format(total_liabilities) }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="bg-white border border-slate-200 rounded-xl overflow-hidden mb-4">
+    <div class="px-5 py-3 bg-slate-50 text-xs font-semibold tracking-wide text-slate-400">EQUITY</div>
+    <table class="w-full text-sm">
+      <tbody>
+        {% for row in equity_rows %}
+        <tr class="border-t border-slate-50">
+          <td class="px-5 py-3">{{ row.account['name'] }}</td>
+          <td class="px-5 py-3 text-right">₹{{ '{:,.2f}'.format(row.amount) }}</td>
+        </tr>
+        {% endfor %}
+        <tr class="border-t border-slate-50">
+          <td class="px-5 py-3">Retained Earnings (cumulative profit)</td>
+          <td class="px-5 py-3 text-right">₹{{ '{:,.2f}'.format(retained_earnings) }}</td>
+        </tr>
+        <tr class="border-t border-slate-200 font-bold">
+          <td class="px-5 py-3">Total Equity</td>
+          <td class="px-5 py-3 text-right">₹{{ '{:,.2f}'.format(total_equity) }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="bg-white border border-slate-200 rounded-xl p-5 flex items-center justify-between">
+    <span class="font-bold">Assets = Liabilities + Equity</span>
+    {% set diff = (total_assets - (total_liabilities + total_equity)) | abs %}
+    <span class="text-sm font-semibold {{ 'text-emerald-600' if diff < 0.01 else 'text-red-600' }}">
+      {{ '✓ Balanced' if diff < 0.01 else '⚠ Off by ₹' + '{:,.2f}'.format(diff) }}
+    </span>
+  </div>
+</div>
+{% endblock %}

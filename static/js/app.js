@@ -25,6 +25,9 @@ document.addEventListener("click", (e) => {
     if (modalId === "modal-edit-supplier") populateEditForm(opener, "form-edit-supplier", "/suppliers/", "/edit");
     if (modalId === "modal-edit-customer") populateEditForm(opener, "form-edit-customer", "/customers/", "/edit");
     if (modalId === "modal-stock") populateStockForm(opener);
+    if (modalId === "modal-edit-account") populateEditAccountForm(opener);
+    if (modalId === "modal-pay-bill") populatePayBillForm(opener);
+    if (modalId === "modal-pay-invoice") populatePayInvoiceForm(opener);
 
     openModal(modalId);
     return;
@@ -62,6 +65,42 @@ function populateStockForm(opener) {
   const name = opener.getAttribute("data-stock-product-name");
   form.action = `/products/${id}/adjust-stock`;
   if (nameEl) nameEl.textContent = name;
+}
+
+function populateEditAccountForm(opener) {
+  const form = document.getElementById("form-edit-account");
+  if (!form) return;
+  const id = opener.getAttribute("data-edit-id");
+  const isSystem = opener.getAttribute("data-edit-is-system") === "1";
+  form.action = `/finance/accounts/${id}/edit`;
+  form.querySelector('[name="name"]').value = opener.getAttribute("data-edit-name");
+  const typeSelect = form.querySelector('[name="account_type"]');
+  if (typeSelect) typeSelect.value = opener.getAttribute("data-edit-account_type");
+  const activeCheckbox = form.querySelector('[name="is_active"]');
+  if (activeCheckbox) activeCheckbox.checked = opener.getAttribute("data-edit-is_active") === "1";
+  form.querySelectorAll(".account-edit-non-system").forEach((el) => {
+    el.classList.toggle("hidden", isSystem);
+  });
+}
+
+function populatePayBillForm(opener) {
+  const form = document.getElementById("form-pay-bill");
+  if (!form) return;
+  document.getElementById("pay-bill-hidden-id").value = opener.getAttribute("data-pay-bill-id");
+  document.getElementById("pay-bill-hidden-supplier").value = opener.getAttribute("data-pay-supplier-id");
+  document.getElementById("pay-bill-amount").value = opener.getAttribute("data-pay-balance");
+  document.getElementById("pay-bill-supplier").textContent = opener.getAttribute("data-pay-supplier-name");
+  document.getElementById("pay-bill-number").textContent = opener.getAttribute("data-pay-bill-number");
+}
+
+function populatePayInvoiceForm(opener) {
+  const form = document.getElementById("form-pay-invoice");
+  if (!form) return;
+  document.getElementById("pay-invoice-hidden-id").value = opener.getAttribute("data-pay-invoice-id");
+  document.getElementById("pay-invoice-hidden-customer").value = opener.getAttribute("data-pay-customer-id");
+  document.getElementById("pay-invoice-amount").value = opener.getAttribute("data-pay-balance");
+  document.getElementById("pay-invoice-customer").textContent = opener.getAttribute("data-pay-customer-name");
+  document.getElementById("pay-invoice-number").textContent = opener.getAttribute("data-pay-invoice-number");
 }
 
 // --- Purchase order: dynamic line items ---
@@ -220,5 +259,30 @@ document.addEventListener("DOMContentLoaded", () => {
     if (customerSelect) {
       customerSelect.addEventListener("change", recalcSalesOrder);
     }
+  }
+
+  // --- Journal entry form: dynamic debit/credit line builder ---
+
+  if (document.getElementById("je-line-template")) {
+    initLineItemBuilder({
+      addBtnId: "add-line-item",
+      bodyId: "line-items-body",
+      templateId: "je-line-template",
+      onRowChange: () => {},
+      recalc: () => {
+        let totalDebit = 0;
+        let totalCredit = 0;
+        document.querySelectorAll("#line-items-body .line-item-row").forEach((row) => {
+          totalDebit += parseFloat(row.querySelector(".je-debit").value) || 0;
+          totalCredit += parseFloat(row.querySelector(".je-credit").value) || 0;
+        });
+        document.getElementById("je-total-debit").textContent = formatMoney(totalDebit);
+        document.getElementById("je-total-credit").textContent = formatMoney(totalCredit);
+        const indicator = document.getElementById("je-balance-indicator");
+        const balanced = totalDebit > 0 && Math.abs(totalDebit - totalCredit) < 0.005;
+        indicator.textContent = balanced ? "Balanced" : "Unbalanced";
+        indicator.className = balanced ? "text-emerald-600" : "text-red-600";
+      },
+    });
   }
 });

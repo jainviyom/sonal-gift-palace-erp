@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="px-8 py-6">
+  <div class="flex items-center justify-between mb-6">
+    <h1 class="text-xl font-bold">Chart of Accounts</h1>
+    <button data-open-modal="modal-account" class="rounded-lg bg-slate-900 text-white text-sm font-medium px-4 py-2 hover:bg-slate-700">+ New Account</button>
+  </div>
+
+  {% for type in account_types %}
+  {% set type_accounts = accounts | selectattr('account_type', 'equalto', type) | list %}
+  {% if type_accounts %}
+  <div class="mb-6">
+    <h2 class="text-xs font-semibold tracking-wide text-slate-400 mb-2">{{ type.upper() }}</h2>
+    <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+      <table class="w-full text-sm">
+        <thead class="bg-slate-50 text-xs font-semibold tracking-wide text-slate-400">
+          <tr>
+            <th class="px-5 py-3 text-left">Code</th>
+            <th class="px-5 py-3 text-left">Name</th>
+            <th class="px-5 py-3 text-right">Balance</th>
+            <th class="px-5 py-3"></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in type_accounts %}
+          <tr class="border-t border-slate-50 {{ 'opacity-50' if not a['is_active'] }}">
+            <td class="px-5 py-3 text-slate-400">{{ a['code'] }}</td>
+            <td class="px-5 py-3 font-medium">
+              {{ a['name'] }}
+              {% if a['is_system'] %}<span class="ml-1 text-xs text-slate-400" title="System account">🔒</span>{% endif %}
+            </td>
+            <td class="px-5 py-3 text-right font-medium">₹{{ '{:,.2f}'.format(balances[a['id']]) }}</td>
+            <td class="px-5 py-3 text-right">
+              <button class="text-xs font-medium text-slate-500 hover:underline"
+                data-open-modal="modal-edit-account"
+                data-edit-id="{{ a['id'] }}" data-edit-name="{{ a['name'] }}" data-edit-account_type="{{ a['account_type'] }}"
+                data-edit-is_active="{{ a['is_active'] }}" data-edit-is-system="{{ a['is_system'] }}">Edit</button>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+  {% endfor %}
+</div>
+{% endblock %}
+
+{% block modals %}
+<div id="modal-overlay" class="hidden fixed inset-0 bg-black/40 z-30 flex items-center justify-center p-4">
+
+  <div id="modal-account" class="modal-panel hidden bg-white rounded-xl shadow-xl w-full max-w-md p-6">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-lg font-bold">New Account</h2>
+      <button class="modal-close text-slate-400 hover:text-slate-600">&times;</button>
+    </div>
+    <form method="post" action="{{ url_for('finance.new_account') }}" class="space-y-3">
+      <div>
+        <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">Code</label>
+        <input required name="code" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+      </div>
+      <div>
+        <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">Name</label>
+        <input required name="name" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+      </div>
+      <div>
+        <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">Type</label>
+        <select required name="account_type" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+          {% for t in account_types %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+        </select>
+      </div>
+      <button class="w-full rounded-lg bg-slate-900 text-white text-sm font-medium px-4 py-2 hover:bg-slate-700 mt-2">Create Account</button>
+    </form>
+  </div>
+
+  <div id="modal-edit-account" class="modal-panel hidden bg-white rounded-xl shadow-xl w-full max-w-md p-6">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-lg font-bold">Edit Account</h2>
+      <button class="modal-close text-slate-400 hover:text-slate-600">&times;</button>
+    </div>
+    <form id="form-edit-account" method="post" class="space-y-3">
+      <div>
+        <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">Name</label>
+        <input required name="name" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+      </div>
+      <div class="account-edit-non-system">
+        <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">Type</label>
+        <select name="account_type" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+          {% for t in account_types %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="account-edit-non-system flex items-center gap-2">
+        <input type="checkbox" name="is_active" value="1" id="edit-account-active" class="rounded border-slate-300">
+        <label for="edit-account-active" class="text-sm">Active</label>
+      </div>
+      <button class="w-full rounded-lg bg-slate-900 text-white text-sm font-medium px-4 py-2 hover:bg-slate-700 mt-2">Save Changes</button>
+    </form>
+  </div>
+
+</div>
+{% endblock %}

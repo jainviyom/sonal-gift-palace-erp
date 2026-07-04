@@ -14,6 +14,7 @@
           <th class="px-5 py-3 text-left">Contact Person</th>
           <th class="px-5 py-3 text-left">Phone</th>
           <th class="px-5 py-3 text-left">Email</th>
+          <th class="px-5 py-3 text-left">State</th>
           <th class="px-5 py-3 text-left">GSTIN</th>
           <th class="px-5 py-3"></th>
         </tr>
@@ -25,20 +26,22 @@
           <td class="px-5 py-3">{{ s['contact_person'] }}</td>
           <td class="px-5 py-3">{{ s['phone'] }}</td>
           <td class="px-5 py-3 text-slate-500">{{ s['email'] }}</td>
+          <td class="px-5 py-3">{{ s['state'] }}</td>
           <td class="px-5 py-3 text-slate-500">{{ s['gstin'] }}</td>
           <td class="px-5 py-3 text-right space-x-2 whitespace-nowrap">
+            <a href="{{ url_for('finance.supplier_statement', id=s['id']) }}" class="text-xs font-medium text-amber-700 hover:underline">Statement</a>
             <button class="text-xs font-medium text-slate-500 hover:underline"
               data-open-modal="modal-edit-supplier"
               data-edit-id="{{ s['id'] }}" data-edit-name="{{ s['name'] }}" data-edit-contact_person="{{ s['contact_person'] }}"
               data-edit-phone="{{ s['phone'] }}" data-edit-email="{{ s['email'] }}" data-edit-address="{{ s['address'] }}"
-              data-edit-gstin="{{ s['gstin'] }}">Edit</button>
+              data-edit-state="{{ s['state'] }}" data-edit-gstin="{{ s['gstin'] }}">Edit</button>
             <form method="post" action="{{ url_for('delete_supplier', id=s['id']) }}" class="inline" onsubmit="return confirm('Delete this supplier?');">
               <button class="text-xs font-medium text-red-500 hover:underline">Delete</button>
             </form>
           </td>
         </tr>
         {% else %}
-        <tr><td class="px-5 py-10 text-center text-slate-400" colspan="6">No suppliers yet.</td></tr>
+        <tr><td class="px-5 py-10 text-center text-slate-400" colspan="7">No suppliers yet.</td></tr>
         {% endfor %}
       </tbody>
     </table>

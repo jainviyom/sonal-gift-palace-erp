@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="px-8 py-6 max-w-2xl">
+  <h1 class="text-xl font-bold mb-4">Profit &amp; Loss</h1>
+  <form method="get" class="flex items-center gap-3 mb-6">
+    <label class="text-sm text-slate-500">From</label>
+    <input type="date" name="from" value="{{ date_from }}" class="rounded-lg border border-slate-200 px-3 py-2 text-sm">
+    <label class="text-sm text-slate-500">To</label>
+    <input type="date" name="to" value="{{ date_to }}" class="rounded-lg border border-slate-200 px-3 py-2 text-sm">
+    <button class="rounded-lg bg-slate-900 text-white text-sm font-medium px-4 py-2 hover:bg-slate-700">Apply</button>
+  </form>
+
+  <div class="bg-white border border-slate-200 rounded-xl overflow-hidden mb-4">
+    <div class="px-5 py-3 bg-slate-50 text-xs font-semibold tracking-wide text-slate-400">INCOME</div>
+    <table class="w-full text-sm">
+      <tbody>
+        {% for row in income_rows %}
+        <tr class="border-t border-slate-50">
+          <td class="px-5 py-3">{{ row.account['name'] }}</td>
+          <td class="px-5 py-3 text-right">₹{{ '{:,.2f}'.format(row.amount) }}</td>
+        </tr>
+        {% endfor %}
+        <tr class="border-t border-slate-200 font-bold">
+          <td class="px-5 py-3">Total Income</td>
+          <td class="px-5 py-3 text-right">₹{{ '{:,.2f}'.format(total_income) }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="bg-white border border-slate-200 rounded-xl overflow-hidden mb-4">
+    <div class="px-5 py-3 bg-slate-50 text-xs font-semibold tracking-wide text-slate-400">EXPENSES</div>
+    <table class="w-full text-sm">
+      <tbody>
+        {% for row in expense_rows %}
+        <tr class="border-t border-slate-50">
+          <td class="px-5 py-3">{{ row.account['name'] }}</td>
+          <td class="px-5 py-3 text-right">₹{{ '{:,.2f}'.format(row.amount) }}</td>
+        </tr>
+        {% endfor %}
+        <tr class="border-t border-slate-200 font-bold">
+          <td class="px-5 py-3">Total Expenses</td>
+          <td class="px-5 py-3 text-right">₹{{ '{:,.2f}'.format(total_expense) }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="bg-white border border-slate-200 rounded-xl p-5 flex items-center justify-between">
+    <span class="font-bold">Net Profit</span>
+    <span class="text-xl font-bold {{ 'text-emerald-600' if net_profit >= 0 else 'text-red-600' }}">₹{{ '{:,.2f}'.format(net_profit) }}</span>
+  </div>
+</div>
+{% endblock %}

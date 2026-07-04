@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="px-8 py-6">
+  <div class="flex items-center justify-between mb-2">
+    <h1 class="text-xl font-bold">Bank &amp; Cash</h1>
+    <button data-open-modal="modal-bank-account" class="rounded-lg bg-slate-900 text-white text-sm font-medium px-4 py-2 hover:bg-slate-700">+ New Account</button>
+  </div>
+  <p class="text-sm text-slate-400 mb-6">Total cash &amp; bank balance: <span class="font-semibold text-slate-700">₹{{ '{:,.2f}'.format(total_cash_and_bank) }}</span></p>
+
+  <div class="grid grid-cols-3 gap-4">
+    {% for b in bank_accounts %}
+    <a href="{{ url_for('finance.view_bank_account', id=b['id']) }}" class="bg-white border border-slate-200 rounded-xl p-5 hover:border-slate-300">
+      <div class="text-xs font-semibold tracking-wide text-slate-400">{{ b['account_type'].upper() }}{% if not b['is_active'] %} · INACTIVE{% endif %}</div>
+      <div class="text-base font-bold mt-1">{{ b['name'] }}</div>
+      {% if b['bank_name'] %}<div class="text-xs text-slate-400 mt-0.5">{{ b['bank_name'] }}{% if b['account_number'] %} · {{ b['account_number'] }}{% endif %}</div>{% endif %}
+      <div class="text-2xl font-bold mt-3">₹{{ '{:,.2f}'.format(balances[b['id']]) }}</div>
+    </a>
+    {% else %}
+    <div class="col-span-3 text-center text-slate-400 py-10">No bank/cash accounts yet.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
+
+{% block modals %}
+<div id="modal-overlay" class="hidden fixed inset-0 bg-black/40 z-30 flex items-center justify-center p-4">
+
+  <div id="modal-bank-account" class="modal-panel hidden bg-white rounded-xl shadow-xl w-full max-w-md p-6">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-lg font-bold">New Bank/Cash Account</h2>
+      <button class="modal-close text-slate-400 hover:text-slate-600">&times;</button>
+    </div>
+    <form method="post" action="{{ url_for('finance.new_bank_account') }}" class="space-y-3">
+      <div>
+        <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">Name</label>
+        <input required name="name" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+      </div>
+      <div>
+        <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">Type</label>
+        <select required name="account_type" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+          <option value="Bank">Bank</option>
+          <option value="Cash">Cash</option>
+        </select>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">Bank Name</label>
+          <input name="bank_name" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">Account No.</label>
+          <input name="account_number" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">IFSC</label>
+        <input name="ifsc" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">Opening Balance (₹)</label>
+          <input type="number" step="0.01" value="0" name="opening_balance" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">Opening Date</label>
+          <input type="date" name="opening_date" value="{{ now_date }}" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+        </div>
+      </div>
+      <button class="w-full rounded-lg bg-slate-900 text-white text-sm font-medium px-4 py-2 hover:bg-slate-700 mt-2">Create Account</button>
+    </form>
+  </div>
+
+</div>
+{% endblock %}

@@ -21,7 +21,13 @@
   <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">Address</label>
   <input name="address" class="{{ input_cls }}">
 </div>
-<div>
-  <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">GSTIN</label>
-  <input name="gstin" class="{{ input_cls }}">
+<div class="grid grid-cols-2 gap-3">
+  <div>
+    <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">State (for GST)</label>
+    <input required name="state" placeholder="e.g. Uttar Pradesh" class="{{ input_cls }}">
+  </div>
+  <div>
+    <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">GSTIN (optional)</label>
+    <input name="gstin" class="{{ input_cls }}">
+  </div>
 </div>

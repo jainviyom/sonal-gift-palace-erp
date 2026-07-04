@@ -8,6 +8,8 @@ from werkzeug.security import check_password_hash
 import db
 import seed
 from billing import compute_invoice_totals, next_number
+from ledger import account_codes, account_balance, display_balance, post_journal_entry, reverse_journal_entries
+from finance import finance_bp
 
 if not db.DB_PATH.exists():
     seed.run()
@@ -15,6 +17,7 @@ if not db.DB_PATH.exists():
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 db.init_app(app)
+app.register_blueprint(finance_bp)
 
 CATEGORIES = ["Suitcase", "Trolley Bag", "Backpack", "School Bag", "Duffel Bag", "Carry Bag", "Other"]
 PO_STATUSES = ["Draft", "Received", "Cancelled"]
@@ -30,7 +33,7 @@ def current_user(conn):
 
 
 def get_business_profile(conn):
-    return conn.execute("SELECT * FROM business_profile WHERE id = 1").fetchone()
+    return db.get_business_profile(conn)
 
 
 def low_stock_products(conn):
@@ -102,6 +105,13 @@ def dashboard():
            ORDER BY sm.id DESC LIMIT 8"""
     ).fetchall()
 
+    ar_account = conn.execute("SELECT * FROM gl_accounts WHERE code = '1100'").fetchone()
+    ap_account = conn.execute("SELECT * FROM gl_accounts WHERE code = '2000'").fetchone()
+    total_receivables = display_balance(conn, ar_account) if ar_account else 0
+    total_payables = display_balance(conn, ap_account) if ap_account else 0
+    bank_rows = conn.execute("SELECT * FROM bank_accounts WHERE is_active = 1").fetchall()
+    cash_and_bank = sum(account_balance(conn, b["gl_account_id"]) for b in bank_rows)
+
     return render_template(
         "dashboard.html",
         title="Dashboard",
@@ -113,6 +123,9 @@ def dashboard():
         pending_pos=pending_pos,
         recent_orders=recent_orders,
         recent_movements=recent_movements,
+        total_receivables=total_receivables,
+        total_payables=total_payables,
+        cash_and_bank=cash_and_bank,
     )
 
 
@@ -260,8 +273,8 @@ def new_supplier():
     conn = db.get_db()
     f = request.form
     conn.execute(
-        "INSERT INTO suppliers (name, contact_person, phone, email, address, gstin) VALUES (?, ?, ?, ?, ?, ?)",
-        (f["name"], f.get("contact_person", ""), f.get("phone", ""), f.get("email", ""), f.get("address", ""), f.get("gstin", "")),
+        "INSERT INTO suppliers (name, contact_person, phone, email, address, state, gstin) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (f["name"], f.get("contact_person", ""), f.get("phone", ""), f.get("email", ""), f.get("address", ""), f.get("state", ""), f.get("gstin", "")),
     )
     conn.commit()
     flash("Supplier added.", "success")
@@ -273,8 +286,8 @@ def edit_supplier(id):
     conn = db.get_db()
     f = request.form
     conn.execute(
-        "UPDATE suppliers SET name = ?, contact_person = ?, phone = ?, email = ?, address = ?, gstin = ? WHERE id = ?",
-        (f["name"], f.get("contact_person", ""), f.get("phone", ""), f.get("email", ""), f.get("address", ""), f.get("gstin", ""), id),
+        "UPDATE suppliers SET name = ?, contact_person = ?, phone = ?, email = ?, address = ?, state = ?, gstin = ? WHERE id = ?",
+        (f["name"], f.get("contact_person", ""), f.get("phone", ""), f.get("email", ""), f.get("address", ""), f.get("state", ""), f.get("gstin", ""), id),
     )
     conn.commit()
     flash("Supplier updated.", "success")
@@ -427,8 +440,35 @@ def receive_purchase_order(id):
             (item["product_id"], item["quantity"], id, today),
         )
     conn.execute("UPDATE purchase_orders SET status = 'Received', received_date = ? WHERE id = ?", (today, id))
+
+    supplier = conn.execute("SELECT * FROM suppliers WHERE id = ?", (po["supplier_id"],)).fetchone()
+    business = get_business_profile(conn)
+    items_for_totals = [
+        {"quantity": i["quantity"], "unit_price": i["unit_cost"], "discount_pct": 0, "gst_rate": i["gst_rate"]}
+        for i in items
+    ]
+    totals = compute_invoice_totals(items_for_totals, supplier["state"], business["state"])
+    tax_total = totals["cgst_amount"] + totals["sgst_amount"] + totals["igst_amount"]
+
+    bill_number = next_number(conn, "vendor_bills", "bill_number", "BILL")
+    due_date = (date.today() + timedelta(days=30)).isoformat()
+    conn.execute(
+        "INSERT INTO vendor_bills (bill_number, supplier_id, po_id, bill_date, due_date, amount, notes) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (bill_number, po["supplier_id"], id, today, due_date, totals["total_amount"], f"Auto-generated on receipt of {po['po_number']}"),
+    )
+
+    accounts = account_codes(conn)
+    post_journal_entry(
+        conn, today, f"Purchase order {po['po_number']} received — bill {bill_number}", "purchase_order", id,
+        [
+            {"account_id": accounts["1200"], "debit": totals["taxable_amount"], "credit": 0, "description": "Inventory"},
+            {"account_id": accounts["1300"], "debit": tax_total, "credit": 0, "description": "GST Input Credit"},
+            {"account_id": accounts["2000"], "debit": 0, "credit": totals["total_amount"], "description": f"Bill {bill_number}"},
+        ],
+    )
+
     conn.commit()
-    flash(f"Purchase order {po['po_number']} received — stock updated.", "success")
+    flash(f"Purchase order {po['po_number']} received — stock updated, bill {bill_number} created.", "success")
     return redirect(url_for("view_purchase_order", id=id))
 
 
@@ -526,6 +566,26 @@ def new_order():
                 totals["cgst_amount"], totals["sgst_amount"], totals["igst_amount"], totals["total_amount"],
             ),
         )
+
+        tax_total = totals["cgst_amount"] + totals["sgst_amount"] + totals["igst_amount"]
+        cogs_total = sum(line["quantity"] * line["product"]["cost_price"] for line in resolved)
+        accounts = account_codes(conn)
+        post_journal_entry(
+            conn, order_date, f"Order {order_number} — invoice {invoice_number}", "sales_order", order_id,
+            [
+                {"account_id": accounts["1100"], "debit": totals["total_amount"], "credit": 0, "description": "Accounts Receivable"},
+                {"account_id": accounts["4000"], "debit": 0, "credit": totals["taxable_amount"], "description": "Sales Revenue"},
+                {"account_id": accounts["2100"], "debit": 0, "credit": tax_total, "description": "GST Output Payable"},
+            ],
+        )
+        post_journal_entry(
+            conn, order_date, f"Order {order_number} — cost of goods sold", "sales_order", order_id,
+            [
+                {"account_id": accounts["5000"], "debit": cogs_total, "credit": 0, "description": "Cost of Goods Sold"},
+                {"account_id": accounts["1200"], "debit": 0, "credit": cogs_total, "description": "Inventory"},
+            ],
+        )
+
         conn.commit()
         flash(f"Order {order_number} created — invoice {invoice_number} generated.", "success")
         return redirect(url_for("view_order", id=order_id))
@@ -575,6 +635,7 @@ def cancel_order(id):
             (item["product_id"], item["quantity"], id, today),
         )
     conn.execute("UPDATE sales_orders SET status = 'Cancelled' WHERE id = ?", (id,))
+    reverse_journal_entries(conn, "sales_order", id, today, f"Order {order['order_number']} cancelled — reversing entries")
     conn.commit()
     flash(f"Order {order['order_number']} cancelled and stock restored.", "success")
     return redirect(url_for("view_order", id=id))
@@ -603,11 +664,32 @@ def inject_globals():
     conn = db.get_db()
     user = current_user(conn)
     low_stock_count = 0
+    overdue_payables_count = 0
+    overdue_receivables_count = 0
     if user:
         low_stock_count = conn.execute(
             "SELECT COUNT(*) AS n FROM products WHERE active = 1 AND stock_qty <= reorder_level"
         ).fetchone()["n"]
-    return {"current_user": user, "low_stock_count": low_stock_count}
+        today = date.today().isoformat()
+        overdue_payables_count = conn.execute(
+            """SELECT COUNT(*) AS n FROM vendor_bills vb
+               WHERE vb.due_date IS NOT NULL AND vb.due_date < ?
+               AND vb.amount > COALESCE((SELECT SUM(amount) FROM payments_made pm WHERE pm.bill_id = vb.id), 0)""",
+            (today,),
+        ).fetchone()["n"]
+        overdue_cutoff = (date.today() - timedelta(days=30)).isoformat()
+        overdue_receivables_count = conn.execute(
+            """SELECT COUNT(*) AS n FROM invoices i JOIN sales_orders so ON so.id = i.order_id
+               WHERE so.status = 'Completed' AND i.invoice_date < ?
+               AND i.total_amount > COALESCE((SELECT SUM(amount) FROM payments_received pr WHERE pr.invoice_id = i.id), 0)""",
+            (overdue_cutoff,),
+        ).fetchone()["n"]
+    return {
+        "current_user": user,
+        "low_stock_count": low_stock_count,
+        "overdue_payables_count": overdue_payables_count,
+        "overdue_receivables_count": overdue_receivables_count,
+    }
 
 
 if __name__ == "__main__":

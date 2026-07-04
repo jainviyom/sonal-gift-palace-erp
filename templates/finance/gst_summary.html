@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="px-8 py-6 max-w-2xl">
+  <h1 class="text-xl font-bold mb-4">GST Filing Summary</h1>
+  <form method="get" class="flex items-center gap-3 mb-6">
+    <label class="text-sm text-slate-500">From</label>
+    <input type="date" name="from" value="{{ date_from }}" class="rounded-lg border border-slate-200 px-3 py-2 text-sm">
+    <label class="text-sm text-slate-500">To</label>
+    <input type="date" name="to" value="{{ date_to }}" class="rounded-lg border border-slate-200 px-3 py-2 text-sm">
+    <button class="rounded-lg bg-slate-900 text-white text-sm font-medium px-4 py-2 hover:bg-slate-700">Apply</button>
+  </form>
+
+  <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+    <table class="w-full text-sm">
+      <thead class="bg-slate-50 text-xs font-semibold tracking-wide text-slate-400">
+        <tr>
+          <th class="px-5 py-3 text-left">Head</th>
+          <th class="px-5 py-3 text-right">Output Tax (Sales)</th>
+          <th class="px-5 py-3 text-right">Input Credit (Purchases)</th>
+          <th class="px-5 py-3 text-right">Net Payable</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="border-t border-slate-50">
+          <td class="px-5 py-3 font-medium">CGST</td>
+          <td class="px-5 py-3 text-right">₹{{ '{:,.2f}'.format(output_cgst) }}</td>
+          <td class="px-5 py-3 text-right">₹{{ '{:,.2f}'.format(input_cgst) }}</td>
+          <td class="px-5 py-3 text-right font-medium">₹{{ '{:,.2f}'.format(net_cgst) }}</td>
+        </tr>
+        <tr class="border-t border-slate-50">
+          <td class="px-5 py-3 font-medium">SGST</td>
+          <td class="px-5 py-3 text-right">₹{{ '{:,.2f}'.format(output_sgst) }}</td>
+          <td class="px-5 py-3 text-right">₹{{ '{:,.2f}'.format(input_sgst) }}</td>
+          <td class="px-5 py-3 text-right font-medium">₹{{ '{:,.2f}'.format(net_sgst) }}</td>
+        </tr>
+        <tr class="border-t border-slate-50">
+          <td class="px-5 py-3 font-medium">IGST</td>
+          <td class="px-5 py-3 text-right">₹{{ '{:,.2f}'.format(output_igst) }}</td>
+          <td class="px-5 py-3 text-right">₹{{ '{:,.2f}'.format(input_igst) }}</td>
+          <td class="px-5 py-3 text-right font-medium">₹{{ '{:,.2f}'.format(net_igst) }}</td>
+        </tr>
+      </tbody>
+      <tfoot>
+        <tr class="border-t border-slate-200 font-bold">
+          <td class="px-5 py-3" colspan="3">Net GST Payable</td>
+          <td class="px-5 py-3 text-right">₹{{ '{:,.2f}'.format(net_total) }}</td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+  <p class="text-xs text-slate-400 mt-3">Output tax is based on invoiced sales; input credit is based on purchase orders received in this period.</p>
+</div>
+{% endblock %}

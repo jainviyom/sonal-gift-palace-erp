@@ -5,6 +5,7 @@ from pathlib import Path
 from werkzeug.security import generate_password_hash
 
 from billing import compute_invoice_totals, next_number
+from ledger import EXPENSE_CATEGORY_ACCOUNT_CODE, ensure_system_accounts, post_journal_entry
 
 DB_PATH = Path(__file__).parent / "erp.db"
 SCHEMA_PATH = Path(__file__).parent / "schema.sql"
@@ -16,6 +17,31 @@ DEMO_PASSWORD = "sonal1234"
 ANCHOR_DATE = date(2026, 7, 3)
 
 BUSINESS_STATE = "Uttar Pradesh"
+
+
+def seed_bank_account(cur, conn, accounts, name, account_type, opening_balance, opening_date,
+                       bank_name="", account_number="", ifsc=""):
+    """Creates a bank_accounts row + its own GL asset account, posting an opening-balance
+    journal entry if non-zero. Returns (bank_account_id, gl_account_id)."""
+    seq = cur.execute("SELECT COUNT(*) AS n FROM bank_accounts").fetchone()["n"] + 1
+    code = f"10{seq:02d}"
+    cur.execute("INSERT INTO gl_accounts (code, name, account_type, is_system) VALUES (?, ?, 'Asset', 1)", (code, name))
+    gl_account_id = cur.lastrowid
+    cur.execute(
+        """INSERT INTO bank_accounts (name, account_type, bank_name, account_number, ifsc, gl_account_id, opening_balance, opening_date)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+        (name, account_type, bank_name, account_number, ifsc, gl_account_id, opening_balance, opening_date),
+    )
+    bank_account_id = cur.lastrowid
+    if opening_balance:
+        post_journal_entry(
+            conn, opening_date, f"Opening balance — {name}", "opening_balance", gl_account_id,
+            [
+                {"account_id": gl_account_id, "debit": opening_balance, "credit": 0, "description": "Opening balance"},
+                {"account_id": accounts["3000"], "debit": 0, "credit": opening_balance, "description": "Opening Balance Equity"},
+            ],
+        )
+    return bank_account_id, gl_account_id
 
 
 def run():
@@ -47,20 +73,31 @@ def run():
         (pw_hash,),
     )
 
+    # --- Finance: Chart of Accounts + Bank/Cash accounts ---
+    accounts = ensure_system_accounts(conn)
+    opening_date = (ANCHOR_DATE - timedelta(days=60)).isoformat()
+    cash_account_id, cash_gl_id = seed_bank_account(cur, conn, accounts, "Cash Counter", "Cash", 15000, opening_date)
+    bank_account_id, bank_gl_id = seed_bank_account(
+        cur, conn, accounts, "HDFC Bank – Current A/c", "Bank", 250000, opening_date,
+        bank_name="HDFC Bank", account_number="50100123456789", ifsc="HDFC0001234",
+    )
+
     # --- Suppliers ---
     suppliers = [
-        ("VIP Industries - Regional C&F", "Rakesh Malhotra", "9811100001", "vip.cf@example.com", "Sector 5, Noida, UP", "09VIPIN1000A1Z1"),
-        ("Safari Industries Agency", "Meena Kapoor", "9811100002", "safari.agency@example.com", "Industrial Area, Kanpur, UP", "09SAFAR2000B1Z2"),
-        ("Skybags Wholesale Hub", "Arvind Singh", "9811100003", "skybags.hub@example.com", "Civil Lines, Kanpur, UP", "09SKYBG3000C1Z3"),
-        ("Shakti School Bag Manufacturers", "Deepak Verma", "9811100004", "shakti.bags@example.com", "Panki Industrial Estate, Kanpur, UP", "09SHKTI4000D1Z4"),
+        ("VIP Industries - Regional C&F", "Rakesh Malhotra", "9811100001", "vip.cf@example.com", "Sector 5, Noida, UP", "Uttar Pradesh", "09VIPIN1000A1Z1"),
+        ("Safari Industries Agency", "Meena Kapoor", "9811100002", "safari.agency@example.com", "Industrial Area, Kanpur, UP", "Uttar Pradesh", "09SAFAR2000B1Z2"),
+        ("Skybags Wholesale Hub", "Arvind Singh", "9811100003", "skybags.hub@example.com", "Civil Lines, Kanpur, UP", "Uttar Pradesh", "09SKYBG3000C1Z3"),
+        ("Shakti School Bag Manufacturers", "Deepak Verma", "9811100004", "shakti.bags@example.com", "Panki Industrial Estate, Kanpur, UP", "Uttar Pradesh", "09SHKTI4000D1Z4"),
     ]
     supplier_ids = {}
-    for name, contact, phone, email, address, gstin in suppliers:
+    supplier_states = {}
+    for name, contact, phone, email, address, state, gstin in suppliers:
         cur.execute(
-            "INSERT INTO suppliers (name, contact_person, phone, email, address, gstin) VALUES (?, ?, ?, ?, ?, ?)",
-            (name, contact, phone, email, address, gstin),
+            "INSERT INTO suppliers (name, contact_person, phone, email, address, state, gstin) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (name, contact, phone, email, address, state, gstin),
         )
         supplier_ids[name] = cur.lastrowid
+        supplier_states[name] = state
 
     # --- Customers (retail shops that buy from the distributor) ---
     customers = [
@@ -132,17 +169,41 @@ def run():
         ),
     )
     po_id = cur.lastrowid
+    po_received_date = (ANCHOR_DATE - timedelta(days=8)).isoformat()
+    items_for_totals = []
     for name, qty, cost in po_items:
         pid = product_ids[name]
+        gst_rate = cur.execute("SELECT gst_rate FROM products WHERE id = ?", (pid,)).fetchone()["gst_rate"]
         cur.execute(
-            "INSERT INTO purchase_order_items (po_id, product_id, quantity, unit_cost) VALUES (?, ?, ?, ?)",
-            (po_id, pid, qty, cost),
+            "INSERT INTO purchase_order_items (po_id, product_id, quantity, unit_cost, gst_rate) VALUES (?, ?, ?, ?, ?)",
+            (po_id, pid, qty, cost, gst_rate),
         )
         cur.execute("UPDATE products SET stock_qty = stock_qty + ? WHERE id = ?", (qty, pid))
         cur.execute(
             "INSERT INTO stock_movements (product_id, movement_type, quantity, reference_type, reference_id, notes, created_at) VALUES (?, 'in', ?, 'purchase_order', ?, 'PO received', ?)",
-            (pid, qty, po_id, (ANCHOR_DATE - timedelta(days=8)).isoformat()),
+            (pid, qty, po_id, po_received_date),
         )
+        items_for_totals.append({"quantity": qty, "unit_price": cost, "discount_pct": 0, "gst_rate": gst_rate})
+
+    # Post the vendor bill + GL entry this PO's receipt generates (mirrors app.py's receive_purchase_order)
+    po_totals = compute_invoice_totals(items_for_totals, supplier_states["Skybags Wholesale Hub"], BUSINESS_STATE)
+    po_tax_total = po_totals["cgst_amount"] + po_totals["sgst_amount"] + po_totals["igst_amount"]
+    bill_number = next_number(conn, "vendor_bills", "bill_number", "BILL")
+    bill_due_date = (date.fromisoformat(po_received_date) + timedelta(days=30)).isoformat()
+    cur.execute(
+        "INSERT INTO vendor_bills (bill_number, supplier_id, po_id, bill_date, due_date, amount, notes) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (bill_number, supplier_ids["Skybags Wholesale Hub"], po_id, po_received_date, bill_due_date, po_totals["total_amount"],
+         "Auto-generated on receipt of PO"),
+    )
+    bill_id = cur.lastrowid
+    post_journal_entry(
+        conn, po_received_date, f"Purchase order received — bill {bill_number}", "purchase_order", po_id,
+        [
+            {"account_id": accounts["1200"], "debit": po_totals["taxable_amount"], "credit": 0, "description": "Inventory"},
+            {"account_id": accounts["1300"], "debit": po_tax_total, "credit": 0, "description": "GST Input Credit"},
+            {"account_id": accounts["2000"], "debit": 0, "credit": po_totals["total_amount"], "description": f"Bill {bill_number}"},
+        ],
+    )
 
     # --- A draft purchase order awaiting receipt ---
     cur.execute(
@@ -155,9 +216,11 @@ def run():
     )
     draft_po_id = cur.lastrowid
     for name, qty, cost in [("Kids Trolley Bag 18-inch", 15, 950), ("Gym Duffel 35L", 20, 420)]:
+        pid = product_ids[name]
+        gst_rate = cur.execute("SELECT gst_rate FROM products WHERE id = ?", (pid,)).fetchone()["gst_rate"]
         cur.execute(
-            "INSERT INTO purchase_order_items (po_id, product_id, quantity, unit_cost) VALUES (?, ?, ?, ?)",
-            (draft_po_id, product_ids[name], qty, cost),
+            "INSERT INTO purchase_order_items (po_id, product_id, quantity, unit_cost, gst_rate) VALUES (?, ?, ?, ?, ?)",
+            (draft_po_id, pid, qty, cost, gst_rate),
         )
 
     # --- Sales orders + invoices over the last few weeks ---
@@ -172,6 +235,8 @@ def run():
         ("Agarwal Traders", 0, [("Hardside Trolley 28-inch", 1, 0), ("Duffel Trolley 22-inch", 2, 0)]),
     ]
 
+    invoice_records = []  # (customer_id, invoice_id, invoice_number, total_amount)
+
     for customer_name, days_ago, lines in sales:
         order_date = (ANCHOR_DATE - timedelta(days=days_ago)).isoformat()
         customer_id = customer_ids[customer_name]
@@ -184,10 +249,11 @@ def run():
         order_id = cur.lastrowid
 
         items_for_totals = []
+        cogs_total = 0.0
         for name, qty, discount_pct in lines:
             pid = product_ids[name]
-            price_row = cur.execute("SELECT sale_price, gst_rate FROM products WHERE id = ?", (pid,)).fetchone()
-            unit_price, gst_rate = price_row
+            price_row = cur.execute("SELECT sale_price, gst_rate, cost_price FROM products WHERE id = ?", (pid,)).fetchone()
+            unit_price, gst_rate, cost_price = price_row
             cur.execute(
                 "INSERT INTO sales_order_items (order_id, product_id, quantity, unit_price, discount_pct, gst_rate) VALUES (?, ?, ?, ?, ?, ?)",
                 (order_id, pid, qty, unit_price, discount_pct, gst_rate),
@@ -198,14 +264,16 @@ def run():
                 (pid, qty, order_id, order_date),
             )
             items_for_totals.append({"quantity": qty, "unit_price": unit_price, "discount_pct": discount_pct, "gst_rate": gst_rate})
+            cogs_total += qty * cost_price
 
         totals = compute_invoice_totals(items_for_totals, customer_state, BUSINESS_STATE)
+        invoice_number = next_number(conn, "invoices", "invoice_number", "SGP-INV")
         cur.execute(
             """INSERT INTO invoices (invoice_number, order_id, invoice_date, place_of_supply, is_interstate,
                                       subtotal, discount_total, taxable_amount, cgst_amount, sgst_amount, igst_amount, total_amount)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
-                next_number(conn, "invoices", "invoice_number", "SGP-INV"),
+                invoice_number,
                 order_id,
                 order_date,
                 customer_state or BUSINESS_STATE,
@@ -219,6 +287,127 @@ def run():
                 totals["total_amount"],
             ),
         )
+        invoice_id = cur.lastrowid
+        invoice_records.append((customer_id, invoice_id, invoice_number, totals["total_amount"]))
+
+        # Post the same two GL entries the live new_order route posts
+        tax_total = totals["cgst_amount"] + totals["sgst_amount"] + totals["igst_amount"]
+        post_journal_entry(
+            conn, order_date, f"Order — invoice {invoice_number}", "sales_order", order_id,
+            [
+                {"account_id": accounts["1100"], "debit": totals["total_amount"], "credit": 0, "description": "Accounts Receivable"},
+                {"account_id": accounts["4000"], "debit": 0, "credit": totals["taxable_amount"], "description": "Sales Revenue"},
+                {"account_id": accounts["2100"], "debit": 0, "credit": tax_total, "description": "GST Output Payable"},
+            ],
+        )
+        post_journal_entry(
+            conn, order_date, f"Order — cost of goods sold ({invoice_number})", "sales_order", order_id,
+            [
+                {"account_id": accounts["5000"], "debit": cogs_total, "credit": 0, "description": "Cost of Goods Sold"},
+                {"account_id": accounts["1200"], "debit": 0, "credit": cogs_total, "description": "Inventory"},
+            ],
+        )
+
+    # --- Sample expenses (paid immediately from the bank account) ---
+    expense_defs = [
+        ("Rent", "Nayaganj Property Owners Assoc.", 18000, (ANCHOR_DATE - timedelta(days=25)).isoformat(), "Shop rent — monthly"),
+        ("Utilities", "UPPCL", 3200, (ANCHOR_DATE - timedelta(days=20)).isoformat(), "Electricity bill"),
+        ("Marketing", "Local Cable Network", 2500, (ANCHOR_DATE - timedelta(days=15)).isoformat(), "Festive season promo"),
+    ]
+    for category, payee, amount, expense_date, notes in expense_defs:
+        expense_number = next_number(conn, "expenses", "expense_number", "EXP")
+        cur.execute(
+            "INSERT INTO expenses (expense_number, category, payee, expense_date, amount, bank_account_id, notes) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (expense_number, category, payee, expense_date, amount, bank_account_id, notes),
+        )
+        expense_id = cur.lastrowid
+        post_journal_entry(
+            conn, expense_date, f"Expense {expense_number} — {category}", "expense", expense_id,
+            [
+                {"account_id": accounts[EXPENSE_CATEGORY_ACCOUNT_CODE[category]], "debit": amount, "credit": 0, "description": payee},
+                {"account_id": bank_gl_id, "debit": 0, "credit": amount, "description": "HDFC Bank – Current A/c"},
+            ],
+        )
+
+    # --- Sample payments made: one partial payment against the auto-generated bill,
+    #     plus one unallocated advance to a different supplier ---
+    partial_amount = round(po_totals["total_amount"] * 0.6, 2)
+    payment_number = next_number(conn, "payments_made", "payment_number", "PMT")
+    payment_date = (ANCHOR_DATE - timedelta(days=5)).isoformat()
+    cur.execute(
+        """INSERT INTO payments_made (payment_number, supplier_id, bill_id, bank_account_id, amount, payment_date,
+                                       payment_mode, reference_no, notes)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (payment_number, supplier_ids["Skybags Wholesale Hub"], bill_id, bank_account_id, partial_amount,
+         payment_date, "Bank Transfer", "NEFT-118820", "Partial payment against bill"),
+    )
+    payment_id = cur.lastrowid
+    post_journal_entry(
+        conn, payment_date, f"Payment {payment_number} to supplier", "payment_made", payment_id,
+        [
+            {"account_id": accounts["2000"], "debit": partial_amount, "credit": 0, "description": "Accounts Payable"},
+            {"account_id": bank_gl_id, "debit": 0, "credit": partial_amount, "description": "HDFC Bank – Current A/c"},
+        ],
+    )
+
+    advance_amount = 5000
+    advance_number = next_number(conn, "payments_made", "payment_number", "PMT")
+    advance_date = (ANCHOR_DATE - timedelta(days=3)).isoformat()
+    cur.execute(
+        """INSERT INTO payments_made (payment_number, supplier_id, bill_id, bank_account_id, amount, payment_date,
+                                       payment_mode, reference_no, notes)
+           VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?)""",
+        (advance_number, supplier_ids["VIP Industries - Regional C&F"], cash_account_id, advance_amount,
+         advance_date, "Cash", "", "Advance against next order"),
+    )
+    advance_id = cur.lastrowid
+    post_journal_entry(
+        conn, advance_date, f"Payment {advance_number} to supplier (advance)", "payment_made", advance_id,
+        [
+            {"account_id": accounts["2000"], "debit": advance_amount, "credit": 0, "description": "Accounts Payable"},
+            {"account_id": cash_gl_id, "debit": 0, "credit": advance_amount, "description": "Cash Counter"},
+        ],
+    )
+
+    # --- Sample payments received: one invoice paid in full, one paid partially ---
+    first_customer_id, first_invoice_id, first_invoice_number, first_total = invoice_records[0]
+    rcpt_number = next_number(conn, "payments_received", "payment_number", "RCPT")
+    rcpt_date = (ANCHOR_DATE - timedelta(days=20)).isoformat()
+    cur.execute(
+        """INSERT INTO payments_received (payment_number, customer_id, invoice_id, bank_account_id, amount, payment_date,
+                                           payment_mode, reference_no, notes)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (rcpt_number, first_customer_id, first_invoice_id, bank_account_id, first_total, rcpt_date,
+         "Bank Transfer", "NEFT-556231", "Full payment"),
+    )
+    rcpt_id = cur.lastrowid
+    post_journal_entry(
+        conn, rcpt_date, f"Payment {rcpt_number} from customer ({first_invoice_number})", "payment_received", rcpt_id,
+        [
+            {"account_id": bank_gl_id, "debit": first_total, "credit": 0, "description": "HDFC Bank – Current A/c"},
+            {"account_id": accounts["1100"], "debit": 0, "credit": first_total, "description": "Accounts Receivable"},
+        ],
+    )
+
+    second_customer_id, second_invoice_id, second_invoice_number, second_total = invoice_records[1]
+    partial2 = round(second_total * 0.5, 2)
+    rcpt2_number = next_number(conn, "payments_received", "payment_number", "RCPT")
+    rcpt2_date = (ANCHOR_DATE - timedelta(days=12)).isoformat()
+    cur.execute(
+        """INSERT INTO payments_received (payment_number, customer_id, invoice_id, bank_account_id, amount, payment_date,
+                                           payment_mode, reference_no, notes)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (rcpt2_number, second_customer_id, second_invoice_id, bank_account_id, partial2, rcpt2_date,
+         "UPI", "UPI-887701", "Partial payment"),
+    )
+    rcpt2_id = cur.lastrowid
+    post_journal_entry(
+        conn, rcpt2_date, f"Payment {rcpt2_number} from customer ({second_invoice_number})", "payment_received", rcpt2_id,
+        [
+            {"account_id": bank_gl_id, "debit": partial2, "credit": 0, "description": "HDFC Bank – Current A/c"},
+            {"account_id": accounts["1100"], "debit": 0, "credit": partial2, "description": "Accounts Receivable"},
+        ],
+    )
 
     conn.commit()
     conn.close()

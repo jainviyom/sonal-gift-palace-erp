@@ -26,17 +26,30 @@
         <span class="font-bold text-base tracking-tight leading-tight">Sonal Gift<br>Palace</span>
       </div>
       <nav class="mt-2 px-3 space-y-1">
-        {% set nav_items = [
-          ('dashboard', 'Dashboard', 'M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 0h6v6h-6v-6z'),
-          ('products', 'Products', 'M20 7l-8-4-8 4m16 0-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4'),
-          ('stock_movements', 'Stock Movements', 'M3 17l6-6 4 4 8-8m0 0h-5m5 0v5'),
-          ('purchase_orders', 'Purchase Orders', 'M3 3h18v4H3V3zm2 6h14l-1 12H6L5 9zm4 4v4m6-4v4'),
-          ('suppliers', 'Suppliers', 'M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6'),
-          ('orders', 'Orders', 'M6 2l1 4h10l1-4M4 6h16l-1.5 13a2 2 0 01-2 1.8H7.5a2 2 0 01-2-1.8L4 6zM9 10v6m6-6v6'),
-          ('customers', 'Customers', 'M12 12a4 4 0 100-8 4 4 0 000 8zm0 2c-4.4 0-8 2.2-8 5v1h16v-1c0-2.8-3.6-5-8-5z'),
-          ('settings', 'Settings', 'M12 15a3 3 0 100-6 3 3 0 000 6zm7-3a7 7 0 00-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 00-2-1.2L14 2h-4l-.5 2.6a7 7 0 00-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 005 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 002 1.2L10 22h4l.5-2.6a7 7 0 002-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z'),
+        {% set nav_groups = [
+          ('Inventory & Orders', [
+            ('dashboard', 'Dashboard', 'M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 0h6v6h-6v-6z'),
+            ('products', 'Products', 'M20 7l-8-4-8 4m16 0-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4'),
+            ('stock_movements', 'Stock Movements', 'M3 17l6-6 4 4 8-8m0 0h-5m5 0v5'),
+            ('purchase_orders', 'Purchase Orders', 'M3 3h18v4H3V3zm2 6h14l-1 12H6L5 9zm4 4v4m6-4v4'),
+            ('suppliers', 'Suppliers', 'M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6'),
+            ('orders', 'Orders', 'M6 2l1 4h10l1-4M4 6h16l-1.5 13a2 2 0 01-2 1.8H7.5a2 2 0 01-2-1.8L4 6zM9 10v6m6-6v6'),
+            ('customers', 'Customers', 'M12 12a4 4 0 100-8 4 4 0 000 8zm0 2c-4.4 0-8 2.2-8 5v1h16v-1c0-2.8-3.6-5-8-5z'),
+            ('settings', 'Settings', 'M12 15a3 3 0 100-6 3 3 0 000 6zm7-3a7 7 0 00-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 00-2-1.2L14 2h-4l-.5 2.6a7 7 0 00-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 005 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 002 1.2L10 22h4l.5-2.6a7 7 0 002-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z'),
+          ]),
+          ('Finance', [
+            ('finance.chart_of_accounts', 'Chart of Accounts', 'M4 6h16M4 12h16M4 18h10'),
+            ('finance.journal_entries', 'Journal Entries', 'M9 12h6m-6 4h6M7 21h10a2 2 0 002-2V7.828a2 2 0 00-.586-1.414l-3.828-3.828A2 2 0 0013.172 2H7a2 2 0 00-2 2v15a2 2 0 002 2z'),
+            ('finance.payables', 'Payables', 'M12 19V5M5 12l7-7 7 7'),
+            ('finance.receivables', 'Receivables', 'M12 5v14M19 12l-7 7-7-7'),
+            ('finance.expenses', 'Expenses', 'M3 7h18v12a2 2 0 01-2 2H5a2 2 0 01-2-2V7zm0 0l2-4h14l2 4M9 12h6'),
+            ('finance.bank_accounts', 'Bank & Cash', 'M3 21h18M4 21V10l8-6 8 6v11M9 21v-6h6v6'),
+            ('finance.reports_hub', 'Reports', 'M9 19V6h2v13H9zm4 0V10h2v9h-2zm4 0V3h2v16h-2z'),
+          ]),
         ] %}
-        {% for endpoint, label, icon in nav_items %}
+        {% for group_label, items in nav_groups %}
+        <div class="px-3 {{ 'mt-5' if not loop.first }} mb-1 text-[10px] font-bold tracking-wider text-slate-300 uppercase">{{ group_label }}</div>
+        {% for endpoint, label, icon in items %}
         {% set active = request.endpoint == endpoint %}
         <a href="{{ url_for(endpoint) }}"
            class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition
@@ -46,7 +59,14 @@
           {% if endpoint == 'products' and low_stock_count %}
           <span class="ml-auto rounded-full bg-red-100 text-red-700 text-[10px] font-bold px-1.5 py-0.5">{{ low_stock_count }}</span>
           {% endif %}
+          {% if endpoint == 'finance.payables' and overdue_payables_count %}
+          <span class="ml-auto rounded-full bg-red-100 text-red-700 text-[10px] font-bold px-1.5 py-0.5">{{ overdue_payables_count }}</span>
+          {% endif %}
+          {% if endpoint == 'finance.receivables' and overdue_receivables_count %}
+          <span class="ml-auto rounded-full bg-red-100 text-red-700 text-[10px] font-bold px-1.5 py-0.5">{{ overdue_receivables_count }}</span>
+          {% endif %}
         </a>
+        {% endfor %}
         {% endfor %}
       </nav>
     </div>

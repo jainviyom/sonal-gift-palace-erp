@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="px-8 py-6">
+  <div class="flex items-center justify-between mb-6">
+    <h1 class="text-xl font-bold">Expenses</h1>
+    <a href="{{ url_for('finance.new_expense') }}" class="rounded-lg bg-slate-900 text-white text-sm font-medium px-4 py-2 hover:bg-slate-700">+ New Expense</a>
+  </div>
+
+  <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+    <table class="w-full text-sm">
+      <thead class="bg-slate-50 text-xs font-semibold tracking-wide text-slate-400">
+        <tr>
+          <th class="px-5 py-3 text-left">Expense #</th>
+          <th class="px-5 py-3 text-left">Category</th>
+          <th class="px-5 py-3 text-left">Payee</th>
+          <th class="px-5 py-3 text-left">Date</th>
+          <th class="px-5 py-3 text-left">Paid From</th>
+          <th class="px-5 py-3 text-right">Amount</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in expenses %}
+        <tr class="border-t border-slate-50">
+          <td class="px-5 py-3 font-medium">{{ e['expense_number'] }}</td>
+          <td class="px-5 py-3">{{ e['category'] }}</td>
+          <td class="px-5 py-3 text-slate-500">{{ e['payee'] }}</td>
+          <td class="px-5 py-3 text-slate-400">{{ e['expense_date'] }}</td>
+          <td class="px-5 py-3 text-slate-500">{{ e['bank_account_name'] }}</td>
+          <td class="px-5 py-3 text-right font-medium">₹{{ '{:,.2f}'.format(e['amount']) }}</td>
+        </tr>
+        {% else %}
+        <tr><td class="px-5 py-10 text-center text-slate-400" colspan="6">No expenses recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

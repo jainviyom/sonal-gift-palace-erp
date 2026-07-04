@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="px-8 py-6">
+  <div class="flex items-center justify-between mb-2">
+    <h1 class="text-xl font-bold">Accounts Payable</h1>
+    <button data-open-modal="modal-advance-payment" class="rounded-lg bg-slate-900 text-white text-sm font-medium px-4 py-2 hover:bg-slate-700">+ Record Advance Payment</button>
+  </div>
+  <p class="text-sm text-slate-400 mb-6">Total outstanding: <span class="font-semibold text-slate-700">₹{{ '{:,.2f}'.format(total_outstanding) }}</span></p>
+
+  <h2 class="text-xs font-semibold tracking-wide text-slate-400 mb-2">VENDOR BILLS</h2>
+  <div class="bg-white border border-slate-200 rounded-xl overflow-hidden mb-8">
+    <table class="w-full text-sm">
+      <thead class="bg-slate-50 text-xs font-semibold tracking-wide text-slate-400">
+        <tr>
+          <th class="px-5 py-3 text-left">Bill #</th>
+          <th class="px-5 py-3 text-left">Supplier</th>
+          <th class="px-5 py-3 text-left">PO</th>
+          <th class="px-5 py-3 text-left">Due</th>
+          <th class="px-5 py-3 text-right">Amount</th>
+          <th class="px-5 py-3 text-right">Balance</th>
+          <th class="px-5 py-3 text-left">Status</th>
+          <th class="px-5 py-3"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in bill_rows %}
+        {% set b = row.bill %}
+        <tr class="border-t border-slate-50">
+          <td class="px-5 py-3 font-medium">{{ b['bill_number'] }}</td>
+          <td class="px-5 py-3"><a href="{{ url_for('finance.supplier_statement', id=b['supplier_id']) }}" class="hover:underline">{{ b['supplier_name'] }}</a></td>
+          <td class="px-5 py-3 text-slate-400">{{ b['po_number'] or '—' }}</td>
+          <td class="px-5 py-3 {{ 'text-red-600 font-medium' if row.overdue else 'text-slate-400' }}">{{ b['due_date'] or '—' }}</td>
+          <td class="px-5 py-3 text-right">₹{{ '{:,.2f}'.format(b['amount']) }}</td>
+          <td class="px-5 py-3 text-right font-medium">₹{{ '{:,.2f}'.format(row.balance) }}</td>
+          <td class="px-5 py-3">
+            <span class="rounded-full px-2 py-0.5 text-xs font-medium
+              {{ 'bg-emerald-50 text-emerald-700' if row.status == 'Paid' else ('bg-amber-50 text-amber-700' if row.status == 'Partially Paid' else 'bg-red-50 text-red-700') }}">{{ row.status }}</span>
+          </td>
+          <td class="px-5 py-3 text-right">
+            {% if row.balance > 0 %}
+            <button class="text-xs font-medium text-amber-700 hover:underline"
+              data-open-modal="modal-pay-bill"
+              data-pay-bill-id="{{ b['id'] }}" data-pay-supplier-id="{{ b['supplier_id'] }}"
+              data-pay-supplier-name="{{ b['supplier_name'] }}" data-pay-bill-number="{{ b['bill_number'] }}"
+              data-pay-balance="{{ '%.2f' % row.balance }}">Pay</button>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td class="px-5 py-10 text-center text-slate-400" colspan="8">No vendor bills yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <h2 class="text-xs font-semibold tracking-wide text-slate-400 mb-2">PAYMENT HISTORY</h2>
+  <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+    <table class="w-full text-sm">
+      <thead class="bg-slate-50 text-xs font-semibold tracking-wide text-slate-400">
+        <tr>
+          <th class="px-5 py-3 text-left">Payment #</th>
+          <th class="px-5 py-3 text-left">Supplier</th>
+          <th class="px-5 py-3 text-left">Bill</th>
+          <th class="px-5 py-3 text-left">Date</th>
+          <th class="px-5 py-3 text-left">Mode</th>
+          <th class="px-5 py-3 text-left">From</th>
+          <th class="px-5 py-3 text-right">Amount</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in payments %}
+        <tr class="border-t border-slate-50">
+          <td class="px-5 py-3 font-medium">{{ p['payment_number'] }}</td>
+          <td class="px-5 py-3">{{ p['supplier_name'] }}</td>
+          <td class="px-5 py-3 text-slate-400">{{ p['bill_number'] or 'Advance' }}</td>
+          <td class="px-5 py-3 text-slate-400">{{ p['payment_date'] }}</td>
+          <td class="px-5 py-3 text-slate-500">{{ p['payment_mode'] }}</td>
+          <td class="px-5 py-3 text-slate-500">{{ p['bank_account_name'] }}</td>
+          <td class="px-5 py-3 text-right font-medium">₹{{ '{:,.2f}'.format(p['amount']) }}</td>
+        </tr>
+        {% else %}
+        <tr><td class="px-5 py-10 text-center text-slate-400" colspan="7">No payments recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block modals %}
+<div id="modal-overlay" class="hidden fixed inset-0 bg-black/40 z-30 flex items-center justify-center p-4">
+
+  <div id="modal-pay-bill" class="modal-panel hidden bg-white rounded-xl shadow-xl w-full max-w-md p-6">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-lg font-bold">Record Payment</h2>
+      <button class="modal-close text-slate-400 hover:text-slate-600">&times;</button>
+    </div>
+    <p class="text-sm text-slate-500 mb-3"><span id="pay-bill-supplier"></span> — <span id="pay-bill-number"></span></p>
+    <form id="form-pay-bill" method="post" action="{{ url_for('finance.pay_bill') }}" class="space-y-3">
+      <input type="hidden" name="bill_id" id="pay-bill-hidden-id">
+      <input type="hidden" name="supplier_id" id="pay-bill-hidden-supplier">
+      <div>
+        <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">Amount (₹)</label>
+        <input required type="number" step="0.01" min="0.01" name="amount" id="pay-bill-amount" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">Date</label>
+          <input type="date" name="payment_date" value="{{ now_date }}" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">Mode</label>
+          <select name="payment_mode" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+            {% for m in payment_modes %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">Paid From</label>
+        <select required name="bank_account_id" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+          {% for ba in bank_accounts %}<option value="{{ ba['id'] }}">{{ ba['name'] }}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">Reference No.</label>
+        <input name="reference_no" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+      </div>
+      <button class="w-full rounded-lg bg-slate-900 text-white text-sm font-medium px-4 py-2 hover:bg-slate-700 mt-2">Record Payment</button>
+    </form>
+  </div>
+
+  <div id="modal-advance-payment" class="modal-panel hidden bg-white rounded-xl shadow-xl w-full max-w-md p-6">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-lg font-bold">Record Advance Payment</h2>
+      <button class="modal-close text-slate-400 hover:text-slate-600">&times;</button>
+    </div>
+    <form method="post" action="{{ url_for('finance.pay_bill') }}" class="space-y-3">
+      <div>
+        <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">Supplier</label>
+        <select required name="supplier_id" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+          {% for s in suppliers %}<option value="{{ s['id'] }}">{{ s['name'] }}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">Amount (₹)</label>
+        <input required type="number" step="0.01" min="0.01" name="amount" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">Date</label>
+          <input type="date" name="payment_date" value="{{ now_date }}" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">Mode</label>
+          <select name="payment_mode" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+            {% for m in payment_modes %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold tracking-wide text-slate-400 mb-1">Paid From</label>
+        <select required name="bank_account_id" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+          {% for ba in bank_accounts %}<option value="{{ ba['id'] }}">{{ ba['name'] }}</option>{% endfor %}
+        </select>
+      </div>
+      <button class="w-full rounded-lg bg-slate-900 text-white text-sm font-medium px-4 py-2 hover:bg-slate-700 mt-2">Record Payment</button>
+    </form>
+  </div>
+
+</div>
+{% endblock %}

@@ -22,6 +22,21 @@
     </div>
   </div>
 
+  <div class="grid grid-cols-3 gap-4 mb-8">
+    <a href="{{ url_for('finance.receivables') }}" class="bg-white border border-slate-200 rounded-xl p-5 hover:border-slate-300">
+      <div class="text-xs font-semibold tracking-wide text-slate-400">RECEIVABLES OUTSTANDING</div>
+      <div class="text-2xl font-bold mt-1">₹{{ '{:,.0f}'.format(total_receivables) }}</div>
+    </a>
+    <a href="{{ url_for('finance.payables') }}" class="bg-white border border-slate-200 rounded-xl p-5 hover:border-slate-300">
+      <div class="text-xs font-semibold tracking-wide text-slate-400">PAYABLES OUTSTANDING</div>
+      <div class="text-2xl font-bold mt-1">₹{{ '{:,.0f}'.format(total_payables) }}</div>
+    </a>
+    <a href="{{ url_for('finance.bank_accounts') }}" class="bg-white border border-slate-200 rounded-xl p-5 hover:border-slate-300">
+      <div class="text-xs font-semibold tracking-wide text-slate-400">CASH &amp; BANK BALANCE</div>
+      <div class="text-2xl font-bold mt-1">₹{{ '{:,.0f}'.format(cash_and_bank) }}</div>
+    </a>
+  </div>
+
   <div class="grid grid-cols-3 gap-6">
     <div class="col-span-2 bg-white border border-slate-200 rounded-xl">
       <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">

@@ -27,6 +27,7 @@
           <td class="px-5 py-3">{{ c['state'] }}</td>
           <td class="px-5 py-3 text-slate-500">{{ c['gstin'] }}</td>
           <td class="px-5 py-3 text-right space-x-2 whitespace-nowrap">
+            <a href="{{ url_for('finance.customer_statement', id=c['id']) }}" class="text-xs font-medium text-amber-700 hover:underline">Statement</a>
             <button class="text-xs font-medium text-slate-500 hover:underline"
               data-open-modal="modal-edit-customer"
               data-edit-id="{{ c['id'] }}" data-edit-name="{{ c['name'] }}" data-edit-phone="{{ c['phone'] }}"

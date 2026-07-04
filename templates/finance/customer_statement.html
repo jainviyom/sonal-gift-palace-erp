@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="px-8 py-6 max-w-3xl">
+  <div class="mb-6">
+    <h1 class="text-xl font-bold">Statement — {{ customer['name'] }}</h1>
+    <p class="text-sm text-slate-400">{{ customer['address'] }}{% if customer['gstin'] %} · GSTIN {{ customer['gstin'] }}{% endif %}</p>
+  </div>
+
+  <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+    <table class="w-full text-sm">
+      <thead class="bg-slate-50 text-xs font-semibold tracking-wide text-slate-400">
+        <tr>
+          <th class="px-5 py-3 text-left">Date</th>
+          <th class="px-5 py-3 text-left">Type</th>
+          <th class="px-5 py-3 text-left">Reference</th>
+          <th class="px-5 py-3 text-right">Amount</th>
+          <th class="px-5 py-3 text-right">Balance</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for l in lines %}
+        <tr class="border-t border-slate-50">
+          <td class="px-5 py-3 text-slate-400">{{ l.date }}</td>
+          <td class="px-5 py-3">
+            <span class="rounded-full px-2 py-0.5 text-xs font-medium {{ 'bg-red-50 text-red-700' if l.type == 'Invoice' else 'bg-emerald-50 text-emerald-700' }}">{{ l.type }}</span>
+          </td>
+          <td class="px-5 py-3 text-slate-500">{{ l.ref }}</td>
+          <td class="px-5 py-3 text-right">{{ '₹{:,.2f}'.format(l.amount) if l.amount >= 0 else '-₹' + '{:,.2f}'.format(-l.amount) }}</td>
+          <td class="px-5 py-3 text-right font-medium">₹{{ '{:,.2f}'.format(l.balance) }}</td>
+        </tr>
+        {% else %}
+        <tr><td class="px-5 py-10 text-center text-slate-400" colspan="5">No activity yet.</td></tr>
+        {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr class="border-t border-slate-200 font-bold">
+          <td class="px-5 py-3 text-right" colspan="4">Balance Due</td>
+          <td class="px-5 py-3 text-right">₹{{ '{:,.2f}'.format(closing_balance) }}</td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</div>
+{% endblock %}

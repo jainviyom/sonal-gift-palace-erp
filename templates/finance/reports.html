@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="px-8 py-6">
+  <h1 class="text-xl font-bold mb-6">Reports</h1>
+
+  <div class="grid grid-cols-2 gap-4 max-w-2xl">
+    <a href="{{ url_for('finance.trial_balance') }}" class="bg-white border border-slate-200 rounded-xl p-5 hover:border-slate-300">
+      <div class="font-semibold">Trial Balance</div>
+      <div class="text-sm text-slate-400 mt-1">Every account's debit/credit balance as of a date.</div>
+    </a>
+    <a href="{{ url_for('finance.profit_loss') }}" class="bg-white border border-slate-200 rounded-xl p-5 hover:border-slate-300">
+      <div class="font-semibold">Profit &amp; Loss</div>
+      <div class="text-sm text-slate-400 mt-1">Income vs. expenses over a date range.</div>
+    </a>
+    <a href="{{ url_for('finance.balance_sheet') }}" class="bg-white border border-slate-200 rounded-xl p-5 hover:border-slate-300">
+      <div class="font-semibold">Balance Sheet</div>
+      <div class="text-sm text-slate-400 mt-1">Assets, liabilities and equity as of a date.</div>
+    </a>
+    <a href="{{ url_for('finance.gst_summary') }}" class="bg-white border border-slate-200 rounded-xl p-5 hover:border-slate-300">
+      <div class="font-semibold">GST Filing Summary</div>
+      <div class="text-sm text-slate-400 mt-1">Output vs. input tax, net payable per head.</div>
+    </a>
+  </div>
+</div>
+{% endblock %}

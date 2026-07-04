@@ -21,3 +21,7 @@ def close_db(e=None):
 
 def init_app(app):
     app.teardown_appcontext(close_db)
+
+
+def get_business_profile(conn):
+    return conn.execute("SELECT * FROM business_profile WHERE id = 1").fetchone()
